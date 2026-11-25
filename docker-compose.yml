@@ -1,0 +1,117 @@
+services:
+  # Database Service (PostgreSQL 16)
+  postgres:
+    image: postgres:16-alpine
+    container_name: fidelia-pos-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-fidelia-pos}
+      TZ: Asia/Jakarta
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # Bound to loopback on purpose: the database must never be reachable from the LAN.
+    # Remove this block entirely if no host-side SQL client is needed.
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-fidelia-pos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - fidelia-network
+
+  # Backend API Service (Golang)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fidelia-pos-backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_NAME: fidelia-pos
+      APP_ENV: ${APP_ENV:-production}
+      APP_PORT: 8080
+      APP_URL: ${APP_URL:-http://localhost:5173}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-fidelia-pos}
+      DB_SSLMODE: disable
+      # No insecure fallback: the startup scripts generate a unique secret in .env.
+      # Without a value Compose refuses to start instead of shipping a public secret.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET belum diisi. Jalankan start.sh / start.bat, atau isi .env dari .env.example}
+      JWT_EXPIRED_HOURS: ${JWT_EXPIRED_HOURS:-24}
+      UPLOAD_DIR: /app/uploads
+      ATTENDANCE_UPLOAD_DIR: /app/uploads/attendances
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-10}
+      SEED_SUPERADMIN_EMAIL: ${SEED_SUPERADMIN_EMAIL:-admin@fideliapos.com}
+      SEED_SUPERADMIN_USERNAME: ${SEED_SUPERADMIN_USERNAME:-admin}
+      SEED_SUPERADMIN_PASSWORD: ${SEED_SUPERADMIN_PASSWORD:?SEED_SUPERADMIN_PASSWORD belum diisi. Jalankan start.sh / start.bat, atau isi .env dari .env.example}
+      # Demo accounts and the sample catalogue are development-only and are refused in production.
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      TZ: Asia/Jakarta
+    volumes:
+      - backend_uploads:/app/uploads
+    security_opt:
+      - no-new-privileges:true
+    # Loopback only: the public entry point is the nginx service, which proxies /api and
+    # /uploads. Publishing 8080 on all interfaces bypassed TLS and every nginx rule.
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - fidelia-network
+
+  # Frontend Web Service (React + Nginx Reverse Proxy)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    container_name: fidelia-pos-frontend
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Loopback only by default: akses dari perangkat lain lewat docker-compose.tls.yml (HTTPS).
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:8080"
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - fidelia-network
+
+networks:
+  fidelia-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+  backend_uploads:
+    driver: local

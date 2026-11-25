@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-slate-200;
+  }
+  
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Custom Scrollbar for sleek POS interface */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Print Styles for Thermal Struk (58mm / 80mm) and payslip documents.
+   Everything is scoped to body.print-mode so an accidental Ctrl+P does not blank the page. */
+@media print {
+  body.print-mode * {
+    visibility: hidden;
+  }
+  body.print-mode #thermal-receipt,
+  body.print-mode #thermal-receipt *,
+  body.print-mode .print-area,
+  body.print-mode .print-area * {
+    visibility: visible;
+  }
+  body.print-mode #thermal-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    margin: 0;
+    padding: 8px;
+    font-size: 11px;
+    line-height: 1.25;
+    background: #fff;
+    color: #000;
+  }
+  body.print-mode .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0;
+    background: #fff;
+    color: #000;
+  }
+  body.print-mode .print-area {
+    page-break-after: always;
+  }
+  body.print-mode .print-area:last-child {
+    page-break-after: auto;
+  }
+  body.print-mode {
+    background: #fff;
+  }
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+}
+
+/* Thermal receipt size is applied only when printing a receipt */
+@media print {
+  body.print-mode.print-thermal @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+}
+
+/* Touch optimization for tablet kasir */
+button, input, select, textarea {
+  touch-action: manipulation;
+}
+
+@keyframes indeterminate {
+  0% {
+    margin-left: 0%;
+    margin-right: 100%;
+  }
+  50% {
+    margin-left: 25%;
+    margin-right: 25%;
+  }
+  100% {
+    margin-left: 100%;
+    margin-right: 0%;
+  }
+}
+
+.animate-indeterminate {
+  animation: indeterminate 1.5s infinite ease-in-out;
+}
+

@@ -1,0 +1,33 @@
+# ==============================================================================
+# Fidelia POS - artefak lokal & rahasia (JANGAN pernah di-commit)
+# ==============================================================================
+# Secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Dependensi & build output
+node_modules/
+frontend/dist/
+frontend/.vite/
+backend/bin/
+backend/server
+backend/server.exe
+backend/uploads/
+*.exe
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Data lokal
+*.sqlite
+*.db
+coverage/

@@ -1,0 +1,41 @@
+# ==============================================================================
+# Caddyfile - TLS terminator untuk Fidelia POS
+# ==============================================================================
+# Dipakai oleh docker-compose.tls.yml.
+#
+# Mode 1 (default, LAN tanpa domain): CA internal Caddy, browser akan memperingatkan sampai
+#   root CA Caddy dipercaya di perangkat klien. Ambil dari container:
+#     docker compose cp tls:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+#
+# Mode 2 (domain publik): set SITE_ADDRESS=pos.example.com, hapus `local_certs` di bawah,
+#   dan pastikan port 80/443 terbuka dari internet.
+# ==============================================================================
+
+{
+	local_certs
+	email {$ACME_EMAIL:admin@localhost}
+}
+
+{$SITE_ADDRESS:localhost} {
+	encode gzip
+
+	header {
+		# HSTS hanya dikirim lewat HTTPS - di sinilah tempatnya (bukan di nginx).
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Semua trafik (SPA + /api + /health) diteruskan ke nginx frontend.
+	reverse_proxy frontend:8080 {
+		# Jangan meneruskan header klien yang bisa memalsukan protokol/klien.
+		header_up X-Real-IP {remote_host}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

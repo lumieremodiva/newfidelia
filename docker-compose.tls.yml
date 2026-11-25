@@ -1,0 +1,47 @@
+# ==============================================================================
+# Fidelia POS - TLS reverse proxy (OPSIONAL)
+# ==============================================================================
+# Stack default hanya mengikat aplikasi ke 127.0.0.1 (localhost). Gunakan file ini bila
+# salon perlu mengakses aplikasi dari perangkat lain di jaringan (tablet kasir, HP stylist)
+# lewat HTTPS.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
+#
+# Caddy menerbitkan sertifikat otomatis:
+#   - `local_certs`  -> Certificate Authority internal (cocok untuk LAN / tanpa domain).
+#                       Perangkat klien perlu mempercayai root CA Caddy sekali saja.
+#   - ganti SITE_ADDRESS dengan domain asli (mis. pos.fideliasalon.com) agar Caddy memakai
+#     Let's Encrypt. Syarat: port 80 & 443 dapat dijangkau dari internet.
+# ==============================================================================
+
+services:
+  # Reverse proxy TLS di depan frontend. Tidak mengubah service lain.
+  tls:
+    image: caddy:2-alpine
+    container_name: fidelia-pos-tls
+    restart: always
+    depends_on:
+      - frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - fidelia-network
+
+volumes:
+  caddy_data:
+    driver: local
+  caddy_config:
+    driver: local

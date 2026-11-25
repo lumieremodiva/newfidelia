@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+*.log
+uploads/
+bin/
+tmp/
+# Build artifacts must never enter the build context
+server
+server.exe
+*.exe
