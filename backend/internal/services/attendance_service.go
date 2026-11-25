@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/fidelia/pos-backend/internal/config"
@@ -123,6 +124,19 @@ func (s *attendanceService) ClockIn(employeeID uuid.UUID, photoReader io.Reader,
 	}
 
 	if err := s.attRepo.Create(att); err != nil {
+		// The unique index ux_attendance_employee_date is the real guard against a
+		// double clock-in race: two concurrent requests can both pass the
+		// FindByEmployeeAndDate check above, but only one insert survives. Surface
+		// the constraint violation as the same friendly message as the pre-check.
+		// (String match on SQLSTATE 23505: AutoMigrate names the index
+		// ux_attendance_employee_date, the reference DDL in
+		// migrations/000001_init_schema.sql names it unique_emp_attendance_date,
+		// so accept either.)
+		msg := err.Error()
+		if strings.Contains(msg, "23505") &&
+			(strings.Contains(msg, "ux_attendance_employee_date") || strings.Contains(msg, "unique_emp_attendance_date")) {
+			return nil, errors.New("you have already clocked in today")
+		}
 		return nil, err
 	}
 
