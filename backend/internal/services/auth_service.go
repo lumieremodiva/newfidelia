@@ -30,11 +30,8 @@ func (s *authService) Login(identifier, password string) (string, *models.UserWi
 		return "", nil, errors.New("invalid credentials")
 	}
 
-	if !user.IsActive {
-		return "", nil, errors.New("user account is deactivated")
-	}
-
-	if !utils.CheckPassword(user.PasswordHash, password) {
+	if !user.IsActive || !utils.CheckPassword(user.PasswordHash, password) {
+		// Same message for both cases so an attacker cannot probe which usernames exist.
 		return "", nil, errors.New("invalid credentials")
 	}
 

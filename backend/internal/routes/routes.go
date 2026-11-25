@@ -22,7 +22,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	// Global Middlewares
 	r.Use(middleware.LoggerMiddleware())
 	r.Use(middleware.ErrorHandlerMiddleware())
-	r.Use(middleware.CORSMiddleware())
+	r.Use(middleware.CORSMiddleware(cfg))
 
 	// Attendance photos are NOT served as static files any more: the API returns a short-lived
 	// signed URL for each photo and GET /api/v1/attendance/photo verifies signature + expiry.
