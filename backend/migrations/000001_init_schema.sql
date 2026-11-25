@@ -91,8 +91,18 @@ CREATE TABLE IF NOT EXISTS attendances (
     status VARCHAR(30) DEFAULT 'PRESENT', -- 'PRESENT', 'LATE', 'EARLY_LEAVE', 'OFF', 'ALPHA'
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT unique_emp_attendance_date UNIQUE (employee_id, attendance_date)
+    -- Soft delete (gorm.DeletedField); required by the partial index below.
+    deleted_at TIMESTAMP WITH TIME ZONE
 );
+-- Uniqueness only among live rows: after a record is soft-deleted the employee
+-- must be able to clock in again the same day. (ensurePartialUniqueIndexes in
+-- internal/database drops the legacy full constraint on existing databases.)
+-- DROP INDEX cannot remove a CONSTRAINT-backed index, so use ALTER TABLE first.
+ALTER TABLE attendances DROP CONSTRAINT IF EXISTS unique_emp_attendance_date;
+DROP INDEX IF EXISTS unique_emp_attendance_date;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_attendance_employee_date_active
+    ON attendances (employee_id, attendance_date)
+    WHERE deleted_at IS NULL;
 
 -- ============================================================================
 -- 3. MEMBERSHIP & CUSTOMERS
@@ -109,7 +119,7 @@ CREATE TABLE IF NOT EXISTS membership_tiers (
 CREATE TABLE IF NOT EXISTS customers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(150) NOT NULL,
-    phone VARCHAR(30) UNIQUE NOT NULL,
+    phone VARCHAR(30),
     email VARCHAR(100),
     membership_tier_id UUID REFERENCES membership_tiers(id),
     deposit_balance NUMERIC(15, 2) DEFAULT 0,

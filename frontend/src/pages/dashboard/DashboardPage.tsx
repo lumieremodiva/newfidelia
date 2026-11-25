@@ -436,7 +436,7 @@ export const DashboardPage: React.FC = () => {
               variant="primary"
               size="lg"
               leftIcon={<Sparkles className="w-5 h-5 shrink-0" />}
-              onClick={() => navigate('/stylist-portal')}
+              onClick={() => navigate('/komisi-saya')}
               className="font-bold shadow-lg shadow-brand-600/30 whitespace-nowrap"
             >
               Portal Staf & Komisi
@@ -970,7 +970,7 @@ export const DashboardPage: React.FC = () => {
                   size="sm"
                   variant="ghost"
                   rightIcon={<ChevronRight className="w-4 h-4" />}
-                  onClick={() => navigate('/stylist-portal')}
+                  onClick={() => navigate('/komisi-saya')}
                   className="text-xs font-semibold text-brand-600"
                 >
                   Lihat Semua

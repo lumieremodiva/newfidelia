@@ -60,8 +60,8 @@ func (h *Holiday) AfterFind(*gorm.DB) error {
 
 type Attendance struct {
 	ID                  uuid.UUID      `gorm:"type:uuid;default:uuid_generate_v4();primaryKey" json:"id"`
-	EmployeeID          uuid.UUID      `gorm:"type:uuid;not null;index;uniqueIndex:ux_attendance_employee_date" json:"employee_id"`
-	AttendanceDate      string         `gorm:"type:date;not null;index;uniqueIndex:ux_attendance_employee_date" json:"attendance_date"` // YYYY-MM-DD
+	EmployeeID          uuid.UUID      `gorm:"type:uuid;not null;index:idx_attendance_employee_date,priority:1" json:"employee_id"`
+	AttendanceDate      string         `gorm:"type:date;not null;index:idx_attendance_employee_date,priority:2" json:"attendance_date"` // YYYY-MM-DD
 	ClockInAt           *time.Time     `json:"clock_in_at,omitempty"`
 	ClockInPhotoURL     string         `gorm:"type:text" json:"clock_in_photo_url,omitempty"`
 	ClockInNotes        string         `gorm:"type:text" json:"clock_in_notes,omitempty"`

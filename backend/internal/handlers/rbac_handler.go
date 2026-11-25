@@ -34,7 +34,7 @@ type UpdateRoleRequest struct {
 
 type CreateUserRequest struct {
 	Username          string      `json:"username" binding:"required"`
-	Email             string      `json:"email" binding:"required,email"`
+	Email             string      `json:"email" binding:"omitempty,email"`
 	Password          string      `json:"password"`
 	FullName          string      `json:"full_name"`
 	NIK               string      `json:"nik"`
@@ -53,7 +53,7 @@ type CreateUserRequest struct {
 
 type UpdateUserRequest struct {
 	Username          string      `json:"username" binding:"required"`
-	Email             string      `json:"email" binding:"required,email"`
+	Email             string      `json:"email" binding:"omitempty,email"`
 	Password          string      `json:"password"`
 	FullName          string      `json:"full_name"`
 	NIK               string      `json:"nik"`

@@ -40,6 +40,10 @@ export const StylistPortalPage: React.FC = () => {
   const [paySlips, setPaySlips] = useState<PayrollRecord[]>([]);
   const [attendances, setAttendances] = useState<Attendance[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Error terakhir saat memuat data pribadi; ditampilkan sebagai banner agar
+  // kegagalan (mis. akun tidak ter-link ke karyawan) tidak terlihat seperti
+  // halaman kosong tanpa penjelasan.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Date Range filter states
   const getTodayStr = () => new Date().toISOString().split('T')[0];
@@ -76,10 +80,21 @@ export const StylistPortalPage: React.FC = () => {
 
   const loadCommissionsWithRange = async (start: string, end: string) => {
     try {
-      const commData = await commissionService.getMySummary(start, end);
-      setCommSummary(commData);
-    } catch (err) {
+      const [commData, commList] = await Promise.all([
+        commissionService.getMySummary(start, end),
+        commissionService.getMyHistory(start, end),
+      ]);
+      // The summary endpoint does not return a detail list; fill it from my-history
+      // so the rincian table shows rows and can never hit undefined.map.
+      setCommSummary({ ...commData, recent_commissions: commList });
+      setLoadError(null);
+    } catch (err: any) {
       console.error('Commission load error:', err);
+      setLoadError(
+        err?.response?.data?.message ||
+          err?.response?.data?.error ||
+          'Gagal memuat data komisi pribadi.'
+      );
     }
   };
 
@@ -91,26 +106,59 @@ export const StylistPortalPage: React.FC = () => {
 
       if (canSeeCommissions) {
         tasks.push(
-          commissionService
-            .getMySummary(commDateRange.startDate, commDateRange.endDate)
-            .then(setCommSummary)
-            .catch((err) => console.error('Commission load error:', err))
+          Promise.all([
+            commissionService.getMySummary(commDateRange.startDate, commDateRange.endDate),
+            commissionService.getMyHistory(commDateRange.startDate, commDateRange.endDate),
+          ])
+            .then(([data, list]) => {
+              // Fill the rincian table from my-history (summary has no detail list).
+              setCommSummary({ ...data, recent_commissions: list });
+              setLoadError(null);
+            })
+            .catch((err: any) => {
+              console.error('Commission load error:', err);
+              setLoadError(
+                err?.response?.data?.message ||
+                  err?.response?.data?.error ||
+                  'Gagal memuat data komisi pribadi.'
+              );
+            })
         );
       }
       if (canSeePayslips) {
         tasks.push(
           payrollService
             .getMySlips()
-            .then(setPaySlips)
-            .catch((err) => console.error('Payslip load error:', err))
+            .then((slips) => {
+              setPaySlips(slips);
+              setLoadError(null);
+            })
+            .catch((err: any) => {
+              console.error('Payslip load error:', err);
+              setLoadError(
+                err?.response?.data?.message ||
+                  err?.response?.data?.error ||
+                  'Gagal memuat slip gaji pribadi.'
+              );
+            })
         );
       }
       if (canSeeAttendance) {
         tasks.push(
           attendanceService
             .getMyHistory()
-            .then(setAttendances)
-            .catch((err) => console.error('Attendance load error:', err))
+            .then((rows) => {
+              setAttendances(rows);
+              setLoadError(null);
+            })
+            .catch((err: any) => {
+              console.error('Attendance load error:', err);
+              setLoadError(
+                err?.response?.data?.message ||
+                  err?.response?.data?.error ||
+                  'Gagal memuat data absensi pribadi.'
+              );
+            })
         );
       }
 
@@ -160,6 +208,20 @@ export const StylistPortalPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <div className="flex items-start gap-2 p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-900">
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">Gagal memuat data pribadi</p>
+            <p className="mt-0.5">{loadError}</p>
+            {loadError.includes('not linked to any employee') && (
+              <p className="mt-1 text-xs text-rose-700">
+                Akun ini belum terhubung ke data karyawan. Hubungi admin untuk menautkan akun ke data karyawan.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       {/* Profile header */}
       <div className="bg-gradient-to-r from-slate-900 via-brand-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border border-brand-500/20">
         <div className="flex items-center gap-4">
@@ -259,7 +321,7 @@ export const StylistPortalPage: React.FC = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {commSummary.recent_commissions.map((comm) => (
+                  {(commSummary.recent_commissions ?? []).map((comm) => (
                     <TableRow key={comm.id}>
                       <TableCell className="font-mono text-xs font-bold text-slate-900">
                         {comm.invoice_no}

@@ -75,9 +75,10 @@ const formatMemberDuration = (createdAt?: string): { joinedDateStr: string; dura
 const validateIndonesianPhone = (phoneNumber: string): { isValid: boolean; message: string } => {
   const cleanPhone = phoneNumber.trim().replace(/[\s\-\(\)]/g, '');
   if (!cleanPhone) {
-    return { isValid: false, message: 'Nomor WhatsApp wajib diisi' };
+    // Nomor HP/WhatsApp tidak wajib: kosong dianggap valid.
+    return { isValid: true, message: '' };
   }
-  if (!/^628[0-9]{8,12}$/.test(cleanPhone)) {
+  if (cleanPhone && !/^628[0-9]{8,12}$/.test(cleanPhone)) {
     return {
       isValid: false,
       message: 'Format nomor wajib diawali 628 (contoh: 6281234567890, 10-14 digit angka)'
@@ -607,12 +608,11 @@ export const CustomersPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Input
-                label="Nomor WhatsApp (Wajib format 628) *"
+                label="Nomor WhatsApp (Opsional, format 628 bila diisi)"
                 placeholder="6281234567890"
                 value={phone}
                 onChange={(e) => handlePhoneChange(e.target.value)}
                 error={phoneError}
-                required
               />
               <p className="text-[10px] text-slate-500 mt-1">
                 Contoh: <code className="text-brand-700 font-bold font-mono">6281234567890</code>

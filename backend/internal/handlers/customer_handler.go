@@ -51,7 +51,7 @@ func (h *CustomerHandler) GetCustomerByID(c *gin.Context) {
 // produced by checkout and by the top-up endpoint, never by the browser.
 type CreateCustomerRequest struct {
 	Name             string     `json:"name" binding:"required,max=150"`
-	Phone            string     `json:"phone" binding:"required,max=30"`
+	Phone            string     `json:"phone" binding:"omitempty,max=30"`
 	Email            string     `json:"email" binding:"omitempty,email,max=100"`
 	MembershipTierID *uuid.UUID `json:"membership_tier_id"`
 	Notes            string     `json:"notes" binding:"max=2000"`
@@ -71,8 +71,8 @@ func (h *CustomerHandler) CreateCustomer(c *gin.Context) {
 		MembershipTierID: req.MembershipTierID,
 		Notes:            req.Notes,
 	}
-	if cust.Name == "" || cust.Phone == "" {
-		ErrorResponse(c, http.StatusBadRequest, "Customer name and phone number are required")
+	if cust.Name == "" {
+		ErrorResponse(c, http.StatusBadRequest, "Customer name is required")
 		return
 	}
 

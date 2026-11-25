@@ -65,7 +65,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             Kembali
           </Button>
           {isStylist && (
-            <Button variant="primary" onClick={() => window.location.href = '/stylist-portal'}>
+            <Button variant="primary" onClick={() => window.location.href = '/komisi-saya'}>
               Buka Komisi Saya
             </Button>
           )}

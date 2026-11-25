@@ -90,16 +90,12 @@ export const CustomerSelectModal: React.FC<CustomerSelectModalProps> = ({
       toast.error('Nama Wajib Diisi', 'Mohon masukkan nama customer.');
       return;
     }
-    if (!guestPhone.trim()) {
-      toast.error('Nomor HP Wajib Diisi', 'Mohon masukkan nomor HP / WhatsApp customer.');
-      return;
-    }
 
     onSelectGuest({
       name: guestName.trim(),
       phone: guestPhone.trim(),
     });
-    toast.success('Pelanggan Terpilih', `${guestName} (${guestPhone}) berhasil disimpan untuk transaksi ini.`);
+    toast.success('Pelanggan Terpilih', `${guestName}${guestPhone.trim() ? ` (${guestPhone.trim()})` : ' (tanpa nomor HP)'} berhasil disimpan untuk transaksi ini.`);
     onClose();
   };
 
@@ -125,12 +121,7 @@ export const CustomerSelectModal: React.FC<CustomerSelectModalProps> = ({
     }
 
     const cleanPhone = phone.trim();
-    if (!cleanPhone) {
-      toast.error('Data Belum Lengkap', 'Nomor WhatsApp wajib diisi.');
-      return;
-    }
-
-    if (!/^628[0-9]{8,12}$/.test(cleanPhone)) {
+    if (cleanPhone && !/^628[0-9]{8,12}$/.test(cleanPhone)) {
       setPhoneError('Format nomor wajib diawali 628 (contoh: 6281234567890)');
       toast.error('Format Nomor HP Tidak Valid', 'Nomor WhatsApp wajib diawali 628 (contoh: 6281234567890).');
       return;
@@ -231,11 +222,10 @@ export const CustomerSelectModal: React.FC<CustomerSelectModalProps> = ({
             />
 
             <Input
-              label="Nomor HP / WhatsApp Aktif *"
+              label="Nomor HP / WhatsApp (Opsional)"
               placeholder="Contoh: 081234567890"
               value={guestPhone}
               onChange={(e) => setGuestPhone(e.target.value)}
-              required
             />
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">

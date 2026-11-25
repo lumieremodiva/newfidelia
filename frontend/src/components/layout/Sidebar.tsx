@@ -204,7 +204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
           hasPermission('payroll:view_own')
         ) && (
           <NavLink
-            to="/stylist-portal"
+            to="/komisi-saya"
             className={({ isActive }) =>
               clsx(
                 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',

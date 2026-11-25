@@ -165,8 +165,12 @@ export const UsersPage: React.FC = () => {
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userFormData.username || !userFormData.email) {
-      toast.error('Data Belum Lengkap', 'Username dan email login wajib diisi.');
+    if (!userFormData.username) {
+      toast.error('Data Belum Lengkap', 'Username login wajib diisi.');
+      return;
+    }
+    if (userFormData.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(userFormData.email)) {
+      toast.error('Format Email Salah', 'Masukkan alamat email yang valid, atau kosongkan kolom email.');
       return;
     }
 
@@ -564,12 +568,11 @@ export const UsersPage: React.FC = () => {
               />
 
               <Input
-                label="Alamat Email *"
+                label="Alamat Email (opsional)"
                 type="email"
                 placeholder="Contoh: jessica@fideliasalon.com"
                 value={userFormData.email}
                 onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
-                required
               />
             </div>
 

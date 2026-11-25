@@ -61,10 +61,28 @@ export const payrollService = {
 
 export const commissionService = {
   getMySummary: async (startDate?: string, endDate?: string): Promise<StylistCommissionSummary> => {
-    const response = await apiClient.get<StylistCommissionSummary>('/commissions/my-summary', {
-      params: { start_date: startDate, end_date: endDate }
-    });
-    return response.data;
+    const response = await apiClient.get<Partial<StylistCommissionSummary> & Record<string, unknown>>(
+      '/commissions/my-summary',
+      { params: { start_date: startDate, end_date: endDate } }
+    );
+    const raw = (response.data ?? {}) as Record<string, unknown>;
+    // Backend CommissionSummary emits { total_commission, paid_commission, unpaid_amount,
+    // total_services } with no recent_commissions list; map it to the frontend contract and
+    // coerce everything to numbers/arrays so a shape mismatch can never crash the render.
+    const num = (v: unknown): number => {
+      if (typeof v === 'number' && Number.isFinite(v)) return v;
+      const parsed = Number(v);
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    return {
+      total_commission_unpaid: num(raw.total_commission_unpaid ?? raw.unpaid_amount),
+      total_commission_paid: num(raw.total_commission_paid ?? raw.paid_commission),
+      current_month_total: num(raw.current_month_total ?? raw.total_commission),
+      commissions_count: num(raw.commissions_count ?? raw.total_services),
+      recent_commissions: Array.isArray(raw.recent_commissions)
+        ? (raw.recent_commissions as StylistCommissionSummary['recent_commissions'])
+        : [],
+    };
   },
 
   getMyHistory: async (startDate?: string, endDate?: string, isPaid?: boolean): Promise<Commission[]> => {

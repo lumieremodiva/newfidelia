@@ -75,12 +75,11 @@ func (s *customerService) GetCustomerByID(id uuid.UUID) (*models.Customer, error
 }
 
 func (s *customerService) CreateCustomer(customer *models.Customer) (*models.Customer, error) {
-	if customer.Phone == "" {
-		return nil, errors.New("customer phone number is required")
-	}
-	existing, _ := s.custRepo.FindCustomerByPhone(customer.Phone)
-	if existing != nil {
-		return nil, errors.New("a customer with this phone number already exists")
+	if customer.Phone != "" {
+		existing, _ := s.custRepo.FindCustomerByPhone(customer.Phone)
+		if existing != nil {
+			return nil, errors.New("a customer with this phone number already exists")
+		}
 	}
 	if err := s.custRepo.CreateCustomer(customer); err != nil {
 		return nil, err
@@ -91,12 +90,12 @@ func (s *customerService) CreateCustomer(customer *models.Customer) (*models.Cus
 func (s *customerService) UpdateCustomer(id uuid.UUID, input CustomerUpdateInput) (*models.Customer, error) {
 	if input.Phone != nil {
 		phone := strings.TrimSpace(*input.Phone)
-		if phone == "" {
-			return nil, errors.New("customer phone number cannot be empty")
-		}
-		existing, err := s.custRepo.FindCustomerByPhone(phone)
-		if err == nil && existing != nil && existing.ID != id {
-			return nil, errors.New("a customer with this phone number already exists")
+		// Phone is optional: an empty value clears the number instead of erroring.
+		if phone != "" {
+			existing, err := s.custRepo.FindCustomerByPhone(phone)
+			if err == nil && existing != nil && existing.ID != id {
+				return nil, errors.New("a customer with this phone number already exists")
+			}
 		}
 		*input.Phone = phone
 	}

@@ -100,7 +100,7 @@ export const App: React.FC = () => {
             />
 
             <Route
-              path="/stylist-portal"
+              path="/komisi-saya"
               element={
                 // "Komisi Saya": data pribadi tiap akun (komisi, absensi, slip gaji).
                 // Admin boleh membuka, tetapi server hanya mengembalikan data milik akun
@@ -112,6 +112,8 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
+            {/* Redirect dari path lama supaya bookmark/link lama tetap jalan */}
+            <Route path="/stylist-portal" element={<Navigate to="/komisi-saya" replace />} />
 
             <Route
               path="/appointments"

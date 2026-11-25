@@ -57,7 +57,7 @@ export const LoginPage: React.FC = () => {
           !userRoles.some((r) => r.slug === 'super_admin');
 
         if (from === '/dashboard' && isStylistOnly) {
-          navigate('/stylist-portal', { replace: true });
+          navigate('/komisi-saya', { replace: true });
         } else {
           navigate(from, { replace: true });
         }

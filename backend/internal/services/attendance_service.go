@@ -109,6 +109,9 @@ func (s *attendanceService) ClockIn(employeeID uuid.UUID, photoReader io.Reader,
 		existing.ClockInNotes = notes
 		existing.Status = status
 		if err := s.attRepo.Update(existing); err != nil {
+			// Do not leave the freshly written photo behind when the row
+			// could not be saved.
+			_ = os.Remove(destPath)
 			return nil, err
 		}
 		return existing, nil
@@ -135,8 +138,13 @@ func (s *attendanceService) ClockIn(employeeID uuid.UUID, photoReader io.Reader,
 		msg := err.Error()
 		if strings.Contains(msg, "23505") &&
 			(strings.Contains(msg, "ux_attendance_employee_date") || strings.Contains(msg, "unique_emp_attendance_date")) {
+			// The insert lost the race: remove the photo that was written
+			// for a row that will never exist.
+			_ = os.Remove(destPath)
 			return nil, errors.New("you have already clocked in today")
 		}
+		// Any other insert failure also leaves an orphaned photo behind.
+		_ = os.Remove(destPath)
 		return nil, err
 	}
 
@@ -191,6 +199,9 @@ func (s *attendanceService) ClockOut(employeeID uuid.UUID, photoReader io.Reader
 	att.WorkDurationMinutes = duration
 
 	if err := s.attRepo.Update(att); err != nil {
+		// Do not leave the freshly written photo behind when the row
+		// could not be saved.
+		_ = os.Remove(destPath)
 		return nil, err
 	}
 

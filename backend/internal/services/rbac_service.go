@@ -291,7 +291,11 @@ func (s *rbacService) UpdateUser(actorID, id uuid.UUID, input UpdateUserInput) (
 	}
 
 	user.Username = strings.ToLower(strings.TrimSpace(input.Username))
-	user.Email = strings.ToLower(strings.TrimSpace(input.Email))
+	// Email is optional: only overwrite it when a value was provided, so a PUT
+	// body that omits the field does not silently wipe the stored email.
+	if input.Email != "" {
+		user.Email = strings.ToLower(strings.TrimSpace(input.Email))
+	}
 	user.FullName = input.FullName
 	user.NIK = input.NIK
 	user.Phone = input.Phone
