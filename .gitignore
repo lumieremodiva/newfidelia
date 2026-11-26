@@ -32,3 +32,6 @@ Thumbs.db
 *.db
 coverage/
 .gocache/
+# Cache build Go lokal lain (mis. .gocache-fidelia/, .gocache-tmp/)
+.gocache*/
+.mlai/

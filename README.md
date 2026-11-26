@@ -428,6 +428,44 @@ cd backend && go test ./... && go vet ./...
 cd frontend && npm run test && npm run lint && npm run typecheck
 ```
 
+#### Update dari GitHub & Push Perubahan (Script Git + Docker)
+
+Dua script ini menyatukan alur `git` dan `docker compose`, jadi tidak perlu mengetik
+perintah git/docker satu per satu:
+
+| Script | Kegunaan |
+| --- | --- |
+| `pull-stack.sh` / `pull-stack.bat` | Ambil commit terbaru dari `origin/main`, lalu build ulang & restart stack. |
+| `push-main.sh` / `push-main.bat` | `git add -A` + commit + rebase bila perlu + push ke `main`. |
+
+```bash
+# Ambil update lalu deploy ulang (build + restart + tunggu backend sehat)
+./pull-stack.sh                  # Linux / macOS / Git Bash
+pull-stack.bat                   # Windows (klik dua kali juga bisa)
+
+# Paksa sama dengan GitHub; perubahan lokal disimpan dulu ke git stash
+./pull-stack.sh --reset
+
+# Hanya pull kode, container tidak disentuh
+./pull-stack.sh --no-start
+
+# Commit & push perubahan lokal ke main
+./push-main.sh "feat: tambah laporan shift"
+./push-main.sh --dry-run          # lihat dulu apa yang akan di-commit
+```
+
+- `pull-stack` menolak berjalan bila ada perubahan lokal yang belum di-commit. Simpan dulu
+  lewat `push-main`, atau pakai `--reset` (perubahan lokal masuk `git stash`, pulihkan dengan
+  `git stash pop`). Setelah pull, script menunggu backend benar-benar sehat dan menampilkan
+  commit yang sedang berjalan.
+- `push-main` memakai `git push <remote> HEAD:main`, jadi aman dijalankan dari branch lokal
+  mana pun. Bila remote sudah lebih maju, rebase otomatis dilakukan lebih dulu. Script
+  menolak jalan bila `.env` sampai terlacak git, dan `--dry-run` tidak mengubah apa pun.
+- Tanpa argumen, `push-main` memakai pesan commit otomatis `Update Fidelia POS <tanggal jam>`.
+  Pesan kustom: `./push-main.sh "pesan"` atau `./push-main.sh -m "pesan"`.
+- Push memakai credential helper `gh auth git-credential`; bila kredensial belum ada,
+  jalankan `gh auth login` sekali.
+
 #### Cara Mematikan Aplikasi:
 Cukup jalankan perintah:
 ```bash
