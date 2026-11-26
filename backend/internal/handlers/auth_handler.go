@@ -52,7 +52,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
+	c.Set("login_identifier", identifier)
+
 	token, user, err := h.authService.Login(identifier, req.Password)
+
 	if err != nil {
 		ErrorResponse(c, http.StatusUnauthorized, err.Error())
 		return
