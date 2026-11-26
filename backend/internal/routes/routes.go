@@ -107,7 +107,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		// 1. Auth Public
 		authGroup := api.Group("/auth")
 		{
-			authGroup.POST("/login", authHandler.Login)
+			authGroup.POST("/login", middleware.LoginRateLimiter(cfg), authHandler.Login)
 			authGroup.GET("/me", middleware.AuthMiddleware(userRepo, cfg), authHandler.GetMe)
 		}
 
