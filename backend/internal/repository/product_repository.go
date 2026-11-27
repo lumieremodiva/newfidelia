@@ -18,6 +18,7 @@ type ProductRepository interface {
 	// stock changes must go through DeductStock/AddStock/AdjustStock so they leave a movement.
 	UpdateFields(productID uuid.UUID, fields map[string]interface{}) error
 	Delete(id uuid.UUID) error
+	DeleteAll() (int64, error)
 	// CountUsage counts transaction lines, stock movements and BOM recipes referencing this
 	// product. Anything above zero means the row must be deactivated, not deleted.
 	CountUsage(productID uuid.UUID) (int64, error)
@@ -67,6 +68,11 @@ func (r *productRepository) UpdateFields(productID uuid.UUID, fields map[string]
 
 func (r *productRepository) Delete(id uuid.UUID) error {
 	return r.db.Model(&models.Product{}).Where("id = ?", id).Update("is_active", false).Error
+}
+
+func (r *productRepository) DeleteAll() (int64, error) {
+	res := r.db.Model(&models.Product{}).Where("is_active = ?", true).Update("is_active", false)
+	return res.RowsAffected, res.Error
 }
 
 func (r *productRepository) FindByID(id uuid.UUID) (*models.Product, error) {

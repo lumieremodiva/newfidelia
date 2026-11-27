@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/fidelia/pos-backend/internal/models"
@@ -143,4 +144,14 @@ func (h *ServiceHandler) SetRecipes(c *gin.Context) {
 		return
 	}
 	SuccessResponse(c, recipes, "BOM recipes updated successfully")
+}
+
+// DeleteAll deactivates every active service; sales history stays intact.
+func (h *ServiceHandler) DeleteAll(c *gin.Context) {
+	count, err := h.srvService.DeleteAllServices()
+	if err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	SuccessResponse(c, gin.H{"deleted": count}, fmt.Sprintf("%d layanan berhasil dinonaktifkan", count))
 }

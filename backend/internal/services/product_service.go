@@ -19,6 +19,9 @@ type ProductService interface {
 	// DeleteProduct permanently removes an unused product, and only deactivates one that is
 	// referenced by sales, stock movements or a BOM recipe.
 	DeleteProduct(id uuid.UUID) (bool, error)
+	// DeleteAllProducts deactivates every active product (sales history stays intact) and
+	// reports how many were deactivated.
+	DeleteAllProducts() (int64, error)
 	GetLowStockProducts() ([]models.Product, error)
 
 	// Stock Operations
@@ -197,6 +200,10 @@ func (s *productService) DeleteProduct(id uuid.UUID) (bool, error) {
 		return false, s.prodRepo.Delete(id)
 	}
 	return true, s.prodRepo.DeletePermanently(id)
+}
+
+func (s *productService) DeleteAllProducts() (int64, error) {
+	return s.prodRepo.DeleteAll()
 }
 
 func (s *productService) GetLowStockProducts() ([]models.Product, error) {

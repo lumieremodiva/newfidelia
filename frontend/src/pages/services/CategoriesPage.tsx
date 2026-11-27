@@ -203,6 +203,24 @@ export const CategoriesPage: React.FC = () => {
     }
   };
 
+  const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
+
+  const executeDeleteAllCategories = async () => {
+    try {
+      const count = await categoryService.deleteAllCategories();
+      toast.success(
+        'Kategori Kosong Dihapus',
+        count > 0
+          ? `${count} kategori yang tidak dipakai layanan atau produk berhasil dihapus permanen.`
+          : 'Tidak ada kategori kosong — kategori yang masih dipakai item tidak ikut terhapus.'
+      );
+      setIsDeleteAllConfirmOpen(false);
+      fetchCategories();
+    } catch (err: any) {
+      toast.error('Gagal Menghapus Semua', err.message || 'Terjadi kesalahan saat menghapus semua kategori.');
+    }
+  };
+
   // Available options for SearchableInfiniteSelect dropdown in Edit Modal
   const availableItemOptions: InfiniteSelectItem[] = useMemo(() => {
     if (!editingCategory) return [];
@@ -446,6 +464,16 @@ export const CategoriesPage: React.FC = () => {
             canImport={hasAnyPermission(['service:create', 'service:update', 'service:delete', 'service:manage'])}
             onImported={fetchCategories}
           />
+          {hasAnyPermission(['service:delete', 'service:manage']) && categories.length > 0 && (
+            <Button
+              variant="danger"
+              leftIcon={<Trash2 className="w-4 h-4" />}
+              onClick={() => setIsDeleteAllConfirmOpen(true)}
+              className="font-bold shadow-md shrink-0 text-xs"
+            >
+              Hapus Semua
+            </Button>
+          )}
           {hasAnyPermission(['service:create', 'service:update', 'service:delete']) && (
             <Button
               variant="primary"
@@ -1210,8 +1238,19 @@ export const CategoriesPage: React.FC = () => {
         }}
         onConfirm={executeDeleteCategory}
         title="Konfirmasi Hapus Kategori"
-        message={`Apakah Anda yakin ingin menghapus kategori "${deletingCat?.name}"? Data yang dihapus akan dialihkan ke arsip soft delete.`}
+        message={`Apakah Anda yakin ingin menghapus kategori "${deletingCat?.name}"? Data yang dihapus tidak dapat dikembalikan.`}
         confirmText="Ya, Hapus Kategori"
+        variant="danger"
+      />
+
+      {/* Modal Afirmasi Hapus Semua Kategori */}
+      <ConfirmModal
+        isOpen={isDeleteAllConfirmOpen}
+        onClose={() => setIsDeleteAllConfirmOpen(false)}
+        onConfirm={executeDeleteAllCategories}
+        title="Konfirmasi Hapus Semua Kategori"
+        message="Apakah Anda yakin ingin menghapus SEMUA kategori yang tidak dipakai layanan atau produk? Kategori yang masih dipakai item tidak akan terhapus."
+        confirmText="Ya, Hapus Semua Kategori"
         variant="danger"
       />
 

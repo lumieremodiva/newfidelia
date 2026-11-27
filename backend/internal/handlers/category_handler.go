@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/fidelia/pos-backend/internal/services"
@@ -91,6 +92,17 @@ func (h *CategoryHandler) Delete(c *gin.Context) {
 		return
 	}
 	SuccessResponse(c, gin.H{"permanently_deleted": true}, "Kategori dihapus")
+}
+
+// DeleteAll removes every category that is not used by any service or product. Categories
+// still in use are reported back so the caller knows why nothing happened to them.
+func (h *CategoryHandler) DeleteAll(c *gin.Context) {
+	count, err := h.service.DeleteAllEmptyCategories()
+	if err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, "Gagal menghapus semua kategori: "+err.Error())
+		return
+	}
+	SuccessResponse(c, gin.H{"deleted": count}, fmt.Sprintf("%d kategori yang kosong berhasil dihapus", count))
 }
 
 type AddCategoryItemRequest struct {

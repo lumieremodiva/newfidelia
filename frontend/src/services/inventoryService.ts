@@ -53,5 +53,12 @@ export const inventoryService = {
   deleteProduct: async (id: string): Promise<boolean> => {
     const response = await apiClient.delete<{ permanently_deleted?: boolean }>(`/products/${id}`);
     return Boolean(response.data?.permanently_deleted);
+  },
+
+  /** Deactivates every active product; sales history stays intact. */
+  deleteAllProducts: async (): Promise<number> => {
+    const response = await apiClient.delete<any>('/products/all');
+    const data = response.data?.data || response.data || {};
+    return Number(data.deleted || 0);
   }
 };

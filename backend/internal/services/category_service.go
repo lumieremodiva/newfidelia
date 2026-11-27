@@ -17,6 +17,9 @@ type CategoryService interface {
 	// DeleteCategory permanently removes an empty category and refuses to delete one that
 	// still groups services or products.
 	DeleteCategory(id uuid.UUID) (bool, error)
+	// DeleteAllEmptyCategories removes every category that still groups services or
+	// products, and reports how many were removed.
+	DeleteAllEmptyCategories() (int64, error)
 	AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error
 	RemoveItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error
 }
@@ -96,6 +99,10 @@ func (s *categoryService) DeleteCategory(id uuid.UUID) (bool, error) {
 		return false, fmt.Errorf("kategori masih dipakai oleh %d layanan/produk; pindahkan atau hapus itemnya dulu", items)
 	}
 	return true, s.repo.DeletePermanently(id)
+}
+
+func (s *categoryService) DeleteAllEmptyCategories() (int64, error) {
+	return s.repo.DeleteAllEmpty()
 }
 
 func (s *categoryService) AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error {

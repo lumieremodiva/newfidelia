@@ -10,6 +10,7 @@ type ServiceRepository interface {
 	Create(service *models.Service) error
 	Update(service *models.Service) error
 	Delete(id uuid.UUID) error
+	DeleteAll() (int64, error)
 	// CountUsage counts the transaction lines that reference this service. A service that was
 	// already sold must be deactivated (history), never removed.
 	CountUsage(serviceID uuid.UUID) (int64, error)
@@ -43,6 +44,11 @@ func (r *serviceRepository) Update(service *models.Service) error {
 
 func (r *serviceRepository) Delete(id uuid.UUID) error {
 	return r.db.Model(&models.Service{}).Where("id = ?", id).Update("is_active", false).Error
+}
+
+func (r *serviceRepository) DeleteAll() (int64, error) {
+	res := r.db.Model(&models.Service{}).Where("is_active = ?", true).Update("is_active", false)
+	return res.RowsAffected, res.Error
 }
 
 func (r *serviceRepository) FindByID(id uuid.UUID) (*models.Service, error) {

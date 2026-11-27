@@ -26,5 +26,12 @@ export const serviceService = {
   deleteService: async (id: string): Promise<boolean> => {
     const response = await apiClient.delete<{ permanently_deleted?: boolean }>(`/services/${id}`);
     return Boolean(response.data?.permanently_deleted);
+  },
+
+  /** Deactivates every active service; sales history stays intact. */
+  deleteAllServices: async (): Promise<number> => {
+    const response = await apiClient.delete<any>('/services/all');
+    const data = response.data?.data || response.data || {};
+    return Number(data.deleted || 0);
   }
 };

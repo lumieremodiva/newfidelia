@@ -277,6 +277,24 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
+
+  const executeDeleteAllProducts = async () => {
+    try {
+      const count = await inventoryService.deleteAllProducts();
+      toast.success(
+        'Semua Produk Dinonaktifkan',
+        count > 0
+          ? `${count} produk berhasil dinonaktifkan. Riwayat penjualan tetap aman.`
+          : 'Tidak ada produk aktif yang perlu dihapus.'
+      );
+      setIsDeleteAllConfirmOpen(false);
+      loadData();
+    } catch (err: any) {
+      toast.error('Gagal Menghapus Semua', err.message || 'Terjadi kesalahan saat menghapus semua produk.');
+    }
+  };
+
   // Filtered list
   const filteredProducts = products.filter((prod) => {
     const matchesSearch =
@@ -325,6 +343,16 @@ export const ProductsPage: React.FC = () => {
             canImport={hasAnyPermission(['product:create', 'product:update', 'product:delete', 'product:manage'])}
             onImported={loadData}
           />
+          {hasAnyPermission(['product:delete', 'product:manage']) && products.length > 0 && (
+            <Button
+              variant="danger"
+              leftIcon={<Trash2 className="w-4 h-4" />}
+              onClick={() => setIsDeleteAllConfirmOpen(true)}
+              className="font-bold shadow-md shrink-0"
+            >
+              Hapus Semua
+            </Button>
+          )}
           {hasAnyPermission(['product:create', 'product:update', 'product:delete']) && (
             <Button
               variant="primary"
@@ -846,6 +874,17 @@ export const ProductsPage: React.FC = () => {
         title="Konfirmasi Hapus Produk"
         message={`Apakah Anda yakin ingin menghapus produk "${deletingProduct?.name}"? Tindakan ini tidak dapat dibatalkan.`}
         confirmText="Ya, Hapus Produk"
+        variant="danger"
+      />
+
+      {/* Modal Afirmasi Hapus Semua Produk */}
+      <ConfirmModal
+        isOpen={isDeleteAllConfirmOpen}
+        onClose={() => setIsDeleteAllConfirmOpen(false)}
+        onConfirm={executeDeleteAllProducts}
+        title="Konfirmasi Hapus Semua Produk"
+        message={`Apakah Anda yakin ingin menghapus SEMUA produk (${products.length} item)? Produk yang sudah terpakai di penjualan hanya akan dinonaktifkan, sehingga riwayat transaksi tetap aman.`}
+        confirmText="Ya, Hapus Semua Produk"
         variant="danger"
       />
     </div>

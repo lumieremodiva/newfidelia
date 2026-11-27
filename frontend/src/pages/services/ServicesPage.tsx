@@ -326,6 +326,24 @@ export const ServicesPage: React.FC = () => {
     }
   };
 
+  const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
+
+  const executeDeleteAllServices = async () => {
+    try {
+      const count = await serviceService.deleteAllServices();
+      toast.success(
+        'Semua Layanan Dinonaktifkan',
+        count > 0
+          ? `${count} layanan berhasil dinonaktifkan. Riwayat penjualan tetap aman.`
+          : 'Tidak ada layanan aktif yang perlu dihapus.'
+      );
+      setIsDeleteAllConfirmOpen(false);
+      loadServicesData();
+    } catch (err: any) {
+      toast.error('Gagal Menghapus Semua Layanan', err.message || 'Terjadi kesalahan saat menghapus semua layanan.');
+    }
+  };
+
   // Connected Ingredients Handlers (Inside Edit Modal)
   const handleAddIngredientToService = () => {
     if (!selectedProductToAdd) {
@@ -461,6 +479,16 @@ export const ServicesPage: React.FC = () => {
             canImport={hasAnyPermission(['service:create', 'service:update', 'service:delete', 'service:manage'])}
             onImported={loadServicesData}
           />
+          {hasAnyPermission(['service:delete', 'service:manage']) && services.length > 0 && (
+            <Button
+              variant="danger"
+              leftIcon={<Trash2 className="w-4 h-4" />}
+              onClick={() => setIsDeleteAllConfirmOpen(true)}
+              className="shadow-sm font-bold text-xs"
+            >
+              Hapus Semua
+            </Button>
+          )}
           <Button
             variant="primary"
             leftIcon={<Plus className="w-4 h-4" />}
@@ -1043,6 +1071,17 @@ export const ServicesPage: React.FC = () => {
         title="Konfirmasi Hapus Layanan"
         message={`Apakah Anda yakin ingin menghapus layanan "${deletingService?.name}"? Data yang dihapus akan dialihkan ke arsip soft delete.`}
         confirmText="Ya, Hapus Layanan"
+        variant="danger"
+      />
+
+      {/* Modal Afirmasi Hapus Semua Layanan */}
+      <ConfirmModal
+        isOpen={isDeleteAllConfirmOpen}
+        onClose={() => setIsDeleteAllConfirmOpen(false)}
+        onConfirm={executeDeleteAllServices}
+        title="Konfirmasi Hapus Semua Layanan"
+        message={`Apakah Anda yakin ingin menghapus SEMUA layanan (${services.length} item)? Layanan yang sudah pernah dipakai transaksi hanya akan dinonaktifkan, sehingga riwayat penjualan tetap aman.`}
+        confirmText="Ya, Hapus Semua Layanan"
         variant="danger"
       />
 

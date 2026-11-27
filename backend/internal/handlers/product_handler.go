@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -203,4 +204,14 @@ func (h *ProductHandler) GetMovements(c *gin.Context) {
 		return
 	}
 	SuccessResponse(c, list)
+}
+
+// DeleteAll deactivates every active product; sales history and stock movements stay intact.
+func (h *ProductHandler) DeleteAll(c *gin.Context) {
+	count, err := h.prodService.DeleteAllProducts()
+	if err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	SuccessResponse(c, gin.H{"deleted": count}, fmt.Sprintf("%d product berhasil dinonaktifkan", count))
 }

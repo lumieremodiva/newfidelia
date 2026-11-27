@@ -29,6 +29,13 @@ export const categoryService = {
     return Boolean(response.data?.permanently_deleted);
   },
 
+  /** Deletes every category that is not used by any service or product. */
+  deleteAllCategories: async (): Promise<number> => {
+    const response = await apiClient.delete<any>('/categories/all');
+    const data = response.data?.data || response.data || {};
+    return Number(data.deleted || 0);
+  },
+
   addItem: async (categoryId: string, itemType: 'SERVICE' | 'PRODUCT', itemId: string): Promise<void> => {
     await apiClient.post(`/categories/${categoryId}/items`, {
       item_type: itemType,

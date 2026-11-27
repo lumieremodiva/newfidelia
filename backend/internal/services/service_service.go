@@ -17,6 +17,9 @@ type ServiceService interface {
 	// DeleteService permanently removes an unused service, and only deactivates one that
 	// has already been sold. The bool reports whether the row was removed for good.
 	DeleteService(id uuid.UUID) (bool, error)
+	// DeleteAllServices deactivates every active service (history stays intact) and
+	// reports how many were deactivated.
+	DeleteAllServices() (int64, error)
 
 	// BOM Recipe Management
 	SetServiceRecipes(serviceID uuid.UUID, recipes []models.ServiceRecipe) ([]models.ServiceRecipe, error)
@@ -78,6 +81,10 @@ func (s *serviceService) DeleteService(id uuid.UUID) (bool, error) {
 		return false, s.srvRepo.Delete(id)
 	}
 	return true, s.srvRepo.DeletePermanently(id)
+}
+
+func (s *serviceService) DeleteAllServices() (int64, error) {
+	return s.srvRepo.DeleteAll()
 }
 
 func (s *serviceService) SetServiceRecipes(serviceID uuid.UUID, recipes []models.ServiceRecipe) ([]models.ServiceRecipe, error) {

@@ -15,6 +15,9 @@ type CategoryRepository interface {
 	Create(cat *models.Category) error
 	Update(cat *models.Category) error
 	Delete(id uuid.UUID) error
+	// DeleteAllEmpty removes every category that has no services or products attached and
+	// returns how many were removed; categories still in use are left untouched.
+	DeleteAllEmpty() (int64, error)
 	// CountItems counts the services and products attached to this category.
 	CountItems(categoryID uuid.UUID) (int64, error)
 	// DeletePermanently removes the row (used only when the category is empty).
@@ -72,6 +75,27 @@ func (r *categoryRepository) Update(cat *models.Category) error {
 
 func (r *categoryRepository) Delete(id uuid.UUID) error {
 	return r.db.Delete(&models.Category{}, "id = ?", id).Error
+}
+
+func (r *categoryRepository) DeleteAllEmpty() (int64, error) {
+	var count int64
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		used := func() *gorm.DB {
+			return tx.Where(
+				"id NOT IN (?)", tx.Model(&models.Service{}).Select("category_id").Where("category_id IS NOT NULL"),
+			).Where(
+				"id NOT IN (?)", tx.Model(&models.Product{}).Select("category_id").Where("category_id IS NOT NULL"),
+			)
+		}
+		if err := used().Model(&models.Category{}).Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			return nil
+		}
+		return used().Delete(&models.Category{}).Error
+	})
+	return count, err
 }
 
 func (r *categoryRepository) AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error {
