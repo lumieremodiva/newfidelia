@@ -474,6 +474,50 @@ stop.bat       # Windows
 ```
 *(Atau `docker compose down`. Data database dan foto absensi tetap tersimpan di volume Docker.)*
 
+#### Reset Database (Kosongkan Data)
+
+Untuk memulai data dari nol (mis. setelah uji coba atau ingin mengganti katalog awal) tanpa
+menghapus kode dan tanpa membangun ulang image:
+
+```bash
+./reset-db.sh --dry-run          # lihat rencana dulu, tidak mengubah apa pun
+./reset-db.sh                    # kosongkan skema + backup otomatis
+./reset-db.sh --volume           # reset total: hapus volume database
+./reset-db.sh --with-uploads     # ikut hapus foto absensi lama
+./reset-db.sh --yes              # tanpa konfirmasi (untuk otomasi)
+```
+
+*(Windows: `reset-db.bat` dengan opsi yang sama.)*
+
+| Opsi | Arti |
+| --- | --- |
+| *(tanpa opsi)* | `DROP SCHEMA public CASCADE` di volume yang ada. Cepat; tabel dibuat ulang otomatis oleh GORM `AutoMigrate` saat backend start. |
+| `--volume` | Hapus volume `*_postgres_data` (reset total seperti instalasi baru). |
+| `--with-uploads` | Hapus juga foto absensi di volume `*_backend_uploads`. |
+| `--no-backup` | Lewati `pg_dump` — **tidak disarankan**. |
+| `--backup-dir=<dir>` | Folder backup (default `backups/`, sudah di-`.gitignore`). |
+| `--dry-run` | Tampilkan database, nama volume, dan urutan langkah tanpa eksekusi. |
+| `-y`, `--yes` | Lewati konfirmasi ketik `RESET`. |
+
+Perilaku penting:
+
+- **Backup dibuat lebih dulu** ke `backups/fidelia-<tanggal>.sql` (format `pg_dump --clean`).
+  Bila backup gagal atau kosong, reset dibatalkan sebelum ada data yang disentuh.
+- Backend dihentikan sebelum skema/volume dihapus, lalu dinyalakan lagi dan ditunggu sampai
+  `healthy`. Kalau proses reset gagal di tengah jalan, stack tetap dinyalakan kembali agar
+  aplikasi tidak tertinggal mati.
+- Setelah reset, akun **Super Admin dibuat ulang** dari `SEED_SUPERADMIN_USERNAME` /
+  `SEED_SUPERADMIN_PASSWORD` di `.env`; kredensial ditampilkan di akhir output. Kalau
+  `SEED_DEMO_DATA=true`, akun demo dan katalog contoh juga ikut dibuat ulang.
+- Memulihkan backup:
+  ```bash
+  docker compose exec -T postgres psql -U <DB_USER> -d <DB_NAME> < backups/fidelia-<tanggal>.sql
+  ```
+- Foto absensi lama tidak terhapus secara default (hanya baris database-nya). Pakai
+  `--with-uploads` bila ingin benar-benar bersih.
+- Bila stack dijalankan dengan overlay TLS, set `COMPOSE_FILE=docker-compose.yml;docker-compose.tls.yml`
+  (atau jalankan script dengan env yang sama) supaya reset mengenai stack yang benar.
+
 ---
 
 ### 💻 Cara 2: Menjalankan Secara Manual (Development Lokal)

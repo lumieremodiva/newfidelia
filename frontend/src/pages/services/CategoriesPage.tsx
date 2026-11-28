@@ -20,7 +20,9 @@ import {
   Eye,
   PlusCircle,
   MinusCircle,
-  Info
+  Info,
+  PanelTop,
+  PanelTopClose
 } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -81,6 +83,38 @@ export const CategoriesPage: React.FC = () => {
       toast.error('Gagal Memuat Kategori', err.message || 'Terjadi kesalahan sistem.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  /**
+   * Menentukan kategori mana yang muncul sebagai tab di katalog kasir. Hanya kategori yang
+   * dicentang (show_in_pos) yang dibuatkan tab.
+   */
+  const [posTabPendingId, setPosTabPendingId] = useState<string>('');
+
+  const handleTogglePosTab = async (cat: Category) => {
+    const next = cat.show_in_pos === false;
+    setPosTabPendingId(cat.id);
+    // Optimistic update supaya tombol langsung terasa responsif.
+    setCategories((prev) =>
+      prev.map((item) => (item.id === cat.id ? { ...item, show_in_pos: next } : item))
+    );
+    try {
+      await categoryService.updateCategory(cat.id, { show_in_pos: next });
+      toast.success(
+        next ? 'Tab Kasir Ditampilkan' : 'Tab Kasir Disembunyikan',
+        next
+          ? `Kategori "${cat.name}" kini muncul sebagai tab di kasir.`
+          : `Kategori "${cat.name}" tidak lagi muncul sebagai tab di kasir.`
+      );
+    } catch (err: any) {
+      // Batalkan perubahan optimistis bila server menolak.
+      setCategories((prev) =>
+        prev.map((item) => (item.id === cat.id ? { ...item, show_in_pos: !next } : item))
+      );
+      toast.error('Gagal Mengubah Tab Kasir', err.message || 'Terjadi kesalahan sistem.');
+    } finally {
+      setPosTabPendingId('');
     }
   };
 
@@ -207,12 +241,16 @@ export const CategoriesPage: React.FC = () => {
 
   const executeDeleteAllCategories = async () => {
     try {
-      const count = await categoryService.deleteAllCategories();
+      const result = await categoryService.deleteAllCategories();
+      const detached = result.detachedServices + result.detachedProducts;
       toast.success(
-        'Kategori Kosong Dihapus',
-        count > 0
-          ? `${count} kategori yang tidak dipakai layanan atau produk berhasil dihapus permanen.`
-          : 'Tidak ada kategori kosong — kategori yang masih dipakai item tidak ikut terhapus.'
+        'Kategori Dihapus',
+        result.deleted > 0
+          ? `${result.deleted} kategori dihapus.` +
+              (detached > 0
+                ? ` ${result.detachedServices} layanan dan ${result.detachedProducts} produk dilepas dari kategori (datanya tidak dihapus).`
+                : '')
+          : 'Tidak ada kategori yang bisa dihapus.'
       );
       setIsDeleteAllConfirmOpen(false);
       fetchCategories();
@@ -590,6 +628,7 @@ export const CategoriesPage: React.FC = () => {
                 <TableHead className="font-bold">Tipe</TableHead>
                 <TableHead className="font-bold">Jumlah Item Terhubung</TableHead>
                 <TableHead className="font-bold">Deskripsi</TableHead>
+                <TableHead className="font-bold">Tab Kasir</TableHead>
                 <TableHead className="font-bold">Status</TableHead>
                 <TableHead className="text-right font-bold">Aksi</TableHead>
               </TableRow>
@@ -597,14 +636,14 @@ export const CategoriesPage: React.FC = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={7} className="text-center py-12 text-slate-400">
                     <div className="inline-block w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                     <p className="text-xs">Memuat data kategori...</p>
                   </TableCell>
                 </TableRow>
               ) : filteredCategories.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={7} className="text-center py-12 text-slate-400">
                     <Tag className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                     <p className="text-sm font-semibold text-slate-600">Tidak ada kategori ditemukan</p>
                     <p className="text-xs text-slate-400 mt-0.5">Coba ubah kata kunci pencarian atau filter tipe.</p>
@@ -669,6 +708,40 @@ export const CategoriesPage: React.FC = () => {
 
                       <TableCell className="text-xs text-slate-600 max-w-xs truncate">
                         {cat.description || <span className="text-slate-400 italic">- Tidak ada deskripsi -</span>}
+                      </TableCell>
+
+                      <TableCell>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePosTab(cat)}
+                          disabled={posTabPendingId === cat.id}
+                          title={
+                            cat.show_in_pos === false
+                              ? 'Kategori ini TIDAK muncul sebagai tab di kasir — klik untuk menampilkan'
+                              : 'Kategori ini muncul sebagai tab di kasir — klik untuk menyembunyikan'
+                          }
+                          className={
+                            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ' +
+                            (posTabPendingId === cat.id
+                              ? 'opacity-50 cursor-wait '
+                              : '') +
+                            (cat.show_in_pos === false
+                              ? 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                              : 'bg-brand-50 text-brand-700 border-brand-200 hover:bg-brand-100')
+                          }
+                        >
+                          {cat.show_in_pos === false ? (
+                            <>
+                              <PanelTopClose className="w-3.5 h-3.5" />
+                              Disembunyikan
+                            </>
+                          ) : (
+                            <>
+                              <PanelTop className="w-3.5 h-3.5" />
+                              Tampil di Tab
+                            </>
+                          )}
+                        </button>
                       </TableCell>
 
                       <TableCell>
@@ -1249,7 +1322,7 @@ export const CategoriesPage: React.FC = () => {
         onClose={() => setIsDeleteAllConfirmOpen(false)}
         onConfirm={executeDeleteAllCategories}
         title="Konfirmasi Hapus Semua Kategori"
-        message="Apakah Anda yakin ingin menghapus SEMUA kategori yang tidak dipakai layanan atau produk? Kategori yang masih dipakai item tidak akan terhapus."
+        message="Semua kategori akan dihapus. Layanan dan produk yang masih menempel otomatis dilepas dari kategorinya — datanya TIDAK ikut terhapus dan bisa dikategorikan ulang kapan saja."
         confirmText="Ya, Hapus Semua Kategori"
         variant="danger"
       />

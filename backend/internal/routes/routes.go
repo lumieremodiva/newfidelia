@@ -59,6 +59,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	// Services
 	authService := services.NewAuthService(userRepo, cfg)
 	rbacService := services.NewRBACService(rbacRepo, userRepo, empRepo)
+	verseService := services.NewVerseService(db)
 	positionService := services.NewPositionService(positionRepo, userRepo)
 	empService := services.NewEmployeeService(empRepo)
 	attService := services.NewAttendanceService(attRepo, empRepo, cfg)
@@ -74,11 +75,11 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	commService := services.NewCommissionService(commRepo)
 	pmService := services.NewPaymentMethodService(pmRepo)
 	chargeService := services.NewAdditionalChargeService(chargeRepo)
-	verseService := services.NewVerseService(db)
 
 	// Handlers
 	authHandler := handlers.NewAuthHandler(authService)
 	rbacHandler := handlers.NewRBACHandler(rbacService)
+	verseHandler := handlers.NewVerseHandler(verseService)
 	positionHandler := handlers.NewPositionHandler(positionService)
 	empHandler := handlers.NewEmployeeHandler(empService)
 	attHandler := handlers.NewAttendanceHandler(attService, cfg)
@@ -94,7 +95,6 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	commHandler := handlers.NewCommissionHandler(commService)
 	pmHandler := handlers.NewPaymentMethodHandler(pmService)
 	chargeHandler := handlers.NewAdditionalChargeHandler(chargeService)
-	verseHandler := handlers.NewVerseHandler(verseService)
 	excelHandler := handlers.NewExcelHandler(catService, srvService, prodService, custService)
 
 	// API v1 Routes
@@ -246,6 +246,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 				categories.GET("", catHandler.GetAll)
 				categories.GET("/:id", catHandler.GetByID)
 				categories.POST("", middleware.RequireAnyPermission("category:create", "service:create", "service:manage"), catHandler.Create)
+				categories.PUT("/pos-tab-order", middleware.RequireAnyPermission("category:update", "service:update", "service:manage"), catHandler.ReorderPosTabs)
 				categories.PUT("/:id", middleware.RequireAnyPermission("category:update", "service:update", "service:manage"), catHandler.Update)
 				categories.DELETE("/:id", middleware.RequireAnyPermission("category:delete", "service:delete", "service:manage"), catHandler.Delete)
 				categories.DELETE("/all", middleware.RequireAnyPermission("category:delete", "service:delete", "service:manage"), catHandler.DeleteAll)
@@ -294,6 +295,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 				pos.POST("/void/:id", middleware.RequireAnyPermission("pos:void"), posHandler.Void)
 				pos.GET("/transactions", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access"), posHandler.ListTransactions)
 				pos.GET("/transactions/:id", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access"), posHandler.GetByID)
+				pos.PUT("/transactions/:id", middleware.RequireAnyPermission("pos:void", "pos:manage"), posHandler.UpdateTransaction)
 				pos.GET("/receipt/:id", middleware.RequireAnyPermission("pos:view", "pos:access"), posHandler.GetReceipt)
 				pos.GET("/closing-summary", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access"), posHandler.GetClosingSummary)
 			}

@@ -93,6 +93,15 @@ func TestParseMoneyFormats(t *testing.T) {
 		{"(1000)", -1000},
 		{"-2500", -2500},
 		{"150000,75", 150001},
+		// Pemisah ribuan gaya Inggris (dari sel berformat #,##0 atau tempelan sistem lain).
+		{"1,100,000", 1100000},
+		{"1,000,000", 1000000},
+		{"1,025,000", 1025000},
+		{"Rp 1,250,000", 1250000},
+		// Campuran: ribuan koma + desimal titik, dan sebaliknya.
+		{"1,100,000.50", 1100001},
+		{"1.100.000,50", 1100001},
+		{"1,500.25", 1500},
 	}
 	for _, tc := range cases {
 		got, err := ParseMoney(tc.in)
@@ -111,7 +120,7 @@ func TestParseMoneyFormats(t *testing.T) {
 }
 
 func TestParseIntFormats(t *testing.T) {
-	cases := map[string]int{"": 0, "30": 30, "1.200": 1200, " 45 ": 45}
+	cases := map[string]int{"": 0, "30": 30, "1.200": 1200, " 45 ": 45, "1,200": 1200, "1,200.0": 1200}
 	for in, want := range cases {
 		got, err := ParseInt(in)
 		if err != nil {
@@ -122,8 +131,9 @@ func TestParseIntFormats(t *testing.T) {
 			t.Errorf("ParseInt(%q) = %d, want %d", in, got, want)
 		}
 	}
-	if _, err := ParseInt("12,5"); err == nil {
-		t.Error("decimal input must be rejected for an integer column")
+	// A decimal value in an integer column is truncated rather than rejected: "12,5" -> 12.
+	if got, err := ParseInt("12,5"); err != nil || got != 12 {
+		t.Errorf("ParseInt(\"12,5\") = %d, %v; want 12", got, err)
 	}
 }
 

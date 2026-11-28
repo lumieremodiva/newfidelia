@@ -224,6 +224,44 @@ export const posService = {
     return [];
   },
 
+  /** Riwayat transaksi dengan filter & pagination (untuk halaman History Transaksi). */
+  getTransactionHistory: async (params: {
+    start_date?: string;
+    end_date?: string;
+    status?: string;
+    payment_method?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{ items: Transaction[]; total: number }> => {
+    const response = await apiClient.get<any>('/pos/transactions', { params });
+    const data = response.data || {};
+    return {
+      items: Array.isArray(data.items) ? data.items : Array.isArray(data) ? data : [],
+      total: Number(data.total_count ?? data.total ?? 0),
+    };
+  },
+
+  getTransactionById: async (id: string): Promise<Transaction> => {
+    const response = await apiClient.get<any>(`/pos/transactions/${id}`);
+    return response.data;
+  },
+
+  /** Koreksi data pelengkap transaksi (catatan / pelanggan). Nominal & item tidak bisa diubah. */
+  updateTransaction: async (
+    id: string,
+    payload: {
+      notes?: string;
+      customer_id?: string;
+      customer_name?: string;
+      customer_phone?: string;
+      payment_reference?: string;
+    }
+  ): Promise<Transaction> => {
+    const response = await apiClient.put<any>(`/pos/transactions/${id}`, payload);
+    return response.data;
+  },
+
   voidTransaction: async (id: string, reason: string): Promise<Transaction> => {
     const response = await apiClient.post<Transaction>(`/pos/void/${id}`, { reason });
     return response.data;

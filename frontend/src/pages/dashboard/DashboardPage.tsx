@@ -24,7 +24,7 @@ import {
   UserCheck,
   AlertTriangle,
   Store,
-  Camera,
+  History,
   Calendar,
   ChevronRight,
   ArrowUpRight,
@@ -212,6 +212,8 @@ export const DashboardPage: React.FC = () => {
             appointmentService.getMySchedule().then(setMyAppointments).catch(() => setMyAppointments([]))
           );
         }
+
+
 
         // Fetch Verse of the Day (1x per day, cached in database)
         promises.push(
@@ -404,6 +406,7 @@ export const DashboardPage: React.FC = () => {
               ? 'Sistem Fidelia POS siap digunakan. Pantau performa salon, transaksi kasir, dan operasional staf secara realtime.'
               : 'Pantau daftar layanan yang telah Anda kerjakan, komisi harian, jadwal janji temu, dan riwayat absensi Anda.'}
           </p>
+
         </div>
 
         <div className="flex flex-row items-center gap-3 relative z-10 shrink-0 flex-nowrap">
@@ -419,15 +422,15 @@ export const DashboardPage: React.FC = () => {
             </Button>
           )}
 
-          {canViewOwnAttendance && (
+          {hasAnyPermission(['pos:history', 'pos:view', 'pos:access']) && (
             <Button
               variant="outline"
               size="lg"
-              leftIcon={<Camera className="w-5 h-5 text-brand-400 shrink-0" />}
-              onClick={() => navigate('/attendance')}
+              leftIcon={<History className="w-5 h-5 text-brand-400 shrink-0" />}
+              onClick={() => navigate('/pos/history')}
               className="bg-white/10 text-white border-white/20 hover:bg-white/20 whitespace-nowrap"
             >
-              Absensi Kamera
+              History Transaksi
             </Button>
           )}
 

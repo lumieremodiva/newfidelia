@@ -97,7 +97,10 @@ type POSService interface {
 	GetTransactionByID(id uuid.UUID) (*models.Transaction, error)
 	GetTransactionByInvoice(invoiceNo string) (*models.Transaction, error)
 	GetReceipt(transactionID uuid.UUID) (*ReceiptData, error)
-	ListTransactions(startDate, endDate, paymentMethod, status string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error)
+	ListTransactions(startDate, endDate, paymentMethod, status, search string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error)
+	// UpdateTransaction hanya boleh mengubah data pelengkap (catatan & identitas pelanggan).
+	// Nominal, item, dan komisi sengaja tidak bisa diubah: itu akan merusak stok & payroll.
+	UpdateTransaction(id uuid.UUID, input UpdateTransactionInput) (*models.Transaction, error)
 	GetClosingSummary(cashierID *uuid.UUID, startDate, endDate string) (*repository.ClosingSummary, error)
 }
 
@@ -869,8 +872,59 @@ func (s *posService) GetReceipt(transactionID uuid.UUID) (*ReceiptData, error) {
 	}, nil
 }
 
-func (s *posService) ListTransactions(startDate, endDate, paymentMethod, status string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error) {
-	return s.txRepo.FindAll(startDate, endDate, paymentMethod, status, cashierID, customerID, page, limit)
+// UpdateTransactionInput adalah field yang boleh dikoreksi setelah transaksi selesai.
+type UpdateTransactionInput struct {
+	Notes            *string    `json:"notes"`
+	CustomerID       *uuid.UUID `json:"customer_id"`
+	CustomerName     *string    `json:"customer_name"`
+	CustomerPhone    *string    `json:"customer_phone"`
+	PaymentReference *string    `json:"payment_reference"`
+}
+
+func (s *posService) ListTransactions(startDate, endDate, paymentMethod, status, search string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error) {
+	return s.txRepo.FindAll(startDate, endDate, paymentMethod, status, search, cashierID, customerID, page, limit)
+}
+
+func (s *posService) UpdateTransaction(id uuid.UUID, input UpdateTransactionInput) (*models.Transaction, error) {
+	tx, err := s.txRepo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if tx.PaymentStatus == "VOID" {
+		return nil, errors.New("transaksi yang sudah dibatalkan (VOID) tidak dapat diubah")
+	}
+
+	fields := map[string]interface{}{}
+	if input.Notes != nil {
+		fields["notes"] = strings.TrimSpace(*input.Notes)
+	}
+	if input.PaymentReference != nil {
+		fields["payment_reference"] = strings.TrimSpace(*input.PaymentReference)
+	}
+	if input.CustomerID != nil && *input.CustomerID != uuid.Nil {
+		customer, err := s.custRepo.FindCustomerByID(*input.CustomerID)
+		if err != nil {
+			return nil, errors.New("pelanggan tidak ditemukan")
+		}
+		fields["customer_id"] = customer.ID
+		fields["customer_name"] = customer.Name
+		fields["customer_phone"] = customer.Phone
+	} else {
+		if input.CustomerName != nil {
+			fields["customer_name"] = strings.TrimSpace(*input.CustomerName)
+		}
+		if input.CustomerPhone != nil {
+			fields["customer_phone"] = strings.TrimSpace(*input.CustomerPhone)
+		}
+	}
+
+	if len(fields) == 0 {
+		return tx, nil
+	}
+	if err := s.txRepo.UpdateFields(id, fields); err != nil {
+		return nil, err
+	}
+	return s.txRepo.FindByID(id)
 }
 
 func (s *posService) GetClosingSummary(cashierID *uuid.UUID, startDate, endDate string) (*repository.ClosingSummary, error) {

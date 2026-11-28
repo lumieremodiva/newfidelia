@@ -15,9 +15,18 @@ type CategoryRepository interface {
 	Create(cat *models.Category) error
 	Update(cat *models.Category) error
 	Delete(id uuid.UUID) error
-	// DeleteAllEmpty removes every category that has no services or products attached and
-	// returns how many were removed; categories still in use are left untouched.
-	DeleteAllEmpty() (int64, error)
+	// FindAllIncludingDeleted returns soft-deleted rows too (used by the Excel importer so a
+	// deleted category can be revived by name instead of duplicated).
+	FindAllIncludingDeleted() ([]models.Category, error)
+	// Restore clears deleted_at so the category becomes visible again.
+	Restore(id uuid.UUID) error
+	// UpdatePosTabOrders menyimpan urutan tab kasir sekaligus dalam satu transaksi.
+	UpdatePosTabOrders(orders map[uuid.UUID]int) error
+	// DeleteAllDetaching removes every category. Services and products that still point at a
+	// category are detached first (category_id = NULL, category = '') so catalogue data and
+	// sales history survive; only the category rows are removed. Returns how many categories
+	// were deleted and how many services/products were detached.
+	DeleteAllDetaching() (categories int64, services int64, products int64, err error)
 	// CountItems counts the services and products attached to this category.
 	CountItems(categoryID uuid.UUID) (int64, error)
 	// DeletePermanently removes the row (used only when the category is empty).
@@ -77,25 +86,44 @@ func (r *categoryRepository) Delete(id uuid.UUID) error {
 	return r.db.Delete(&models.Category{}, "id = ?", id).Error
 }
 
-func (r *categoryRepository) DeleteAllEmpty() (int64, error) {
-	var count int64
+func (r *categoryRepository) DeleteAllDetaching() (int64, int64, int64, error) {
+	var categories, services, products int64
 	err := r.db.Transaction(func(tx *gorm.DB) error {
-		used := func() *gorm.DB {
-			return tx.Where(
-				"id NOT IN (?)", tx.Model(&models.Service{}).Select("category_id").Where("category_id IS NOT NULL"),
-			).Where(
-				"id NOT IN (?)", tx.Model(&models.Product{}).Select("category_id").Where("category_id IS NOT NULL"),
-			)
-		}
-		if err := used().Model(&models.Category{}).Count(&count).Error; err != nil {
+		var ids []uuid.UUID
+		if err := tx.Model(&models.Category{}).Pluck("id", &ids).Error; err != nil {
 			return err
 		}
-		if count == 0 {
+		if len(ids) == 0 {
 			return nil
 		}
-		return used().Delete(&models.Category{}).Error
+
+		// Detach, don't delete: a category is only a grouping label. Removing the label must
+		// never destroy a service/product the salon still sells (nor the history behind it).
+		resSvc := tx.Model(&models.Service{}).
+			Where("category_id IN ?", ids).
+			Updates(map[string]interface{}{"category_id": nil, "category": ""})
+		if resSvc.Error != nil {
+			return resSvc.Error
+		}
+		services = resSvc.RowsAffected
+
+		resProd := tx.Model(&models.Product{}).
+			Where("category_id IN ?", ids).
+			Updates(map[string]interface{}{"category_id": nil, "category": ""})
+		if resProd.Error != nil {
+			return resProd.Error
+		}
+		products = resProd.RowsAffected
+
+		// Soft delete keeps the rows recoverable while every query stops returning them.
+		resCat := tx.Where("1 = 1").Delete(&models.Category{})
+		if resCat.Error != nil {
+			return resCat.Error
+		}
+		categories = resCat.RowsAffected
+		return nil
 	})
-	return count, err
+	return categories, services, products, err
 }
 
 func (r *categoryRepository) AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error {
@@ -154,6 +182,30 @@ func (r *categoryRepository) RemoveItem(categoryID uuid.UUID, itemType string, i
 }
 
 // CountItems counts services and products attached to the category.
+func (r *categoryRepository) FindAllIncludingDeleted() ([]models.Category, error) {
+	var categories []models.Category
+	err := r.db.Unscoped().Order("created_at asc").Find(&categories).Error
+	return categories, err
+}
+
+func (r *categoryRepository) UpdatePosTabOrders(orders map[uuid.UUID]int) error {
+	if len(orders) == 0 {
+		return nil
+	}
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		for id, order := range orders {
+			if err := tx.Model(&models.Category{}).Where("id = ?", id).Update("pos_tab_order", order).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (r *categoryRepository) Restore(id uuid.UUID) error {
+	return r.db.Unscoped().Model(&models.Category{}).Where("id = ?", id).Update("deleted_at", nil).Error
+}
+
 func (r *categoryRepository) CountItems(categoryID uuid.UUID) (int64, error) {
 	var services, products int64
 	if err := r.db.Model(&models.Service{}).Where("category_id = ?", categoryID).Count(&services).Error; err != nil {

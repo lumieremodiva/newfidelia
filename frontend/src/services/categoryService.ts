@@ -29,11 +29,27 @@ export const categoryService = {
     return Boolean(response.data?.permanently_deleted);
   },
 
-  /** Deletes every category that is not used by any service or product. */
-  deleteAllCategories: async (): Promise<number> => {
+  /**
+   * Deletes every category. Services and products attached to a category are detached
+   * (their data is kept) before the category rows are removed.
+   */
+  deleteAllCategories: async (): Promise<{
+    deleted: number;
+    detachedServices: number;
+    detachedProducts: number;
+  }> => {
     const response = await apiClient.delete<any>('/categories/all');
     const data = response.data?.data || response.data || {};
-    return Number(data.deleted || 0);
+    return {
+      deleted: Number(data.deleted || 0),
+      detachedServices: Number(data.detached_services || 0),
+      detachedProducts: Number(data.detached_products || 0),
+    };
+  },
+
+  /** Menyimpan urutan tab katalog kasir hasil drag & drop (1 = paling kiri). */
+  setPosTabOrder: async (items: { id: string; order: number }[]): Promise<void> => {
+    await apiClient.put('/categories/pos-tab-order', items);
   },
 
   addItem: async (categoryId: string, itemType: 'SERVICE' | 'PRODUCT', itemId: string): Promise<void> => {

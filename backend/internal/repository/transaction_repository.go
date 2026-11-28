@@ -26,8 +26,10 @@ type TransactionRepository interface {
 	GetDB() *gorm.DB
 	CreateTransaction(tx *gorm.DB, transaction *models.Transaction) error
 	FindByID(id uuid.UUID) (*models.Transaction, error)
+	// UpdateFields updates a whitelist of columns on one transaction.
+	UpdateFields(id uuid.UUID, fields map[string]interface{}) error
 	FindByInvoiceNo(invoiceNo string) (*models.Transaction, error)
-	FindAll(startDate, endDate, paymentMethod, status string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error)
+	FindAll(startDate, endDate, paymentMethod, status, search string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error)
 	UpdateStatus(tx *gorm.DB, id uuid.UUID, status string) error
 	// MarkVoid flips a PAID sale to VOID and records who/why/when. The WHERE clause makes a
 	// concurrent double-void a no-op instead of a second stock restoration.
@@ -86,12 +88,13 @@ func (r *transactionRepository) FindByInvoiceNo(invoiceNo string) (*models.Trans
 	return &t, nil
 }
 
-func (r *transactionRepository) FindAll(startDate, endDate, paymentMethod, status string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error) {
+func (r *transactionRepository) FindAll(startDate, endDate, paymentMethod, status, search string, cashierID, customerID *uuid.UUID, page, limit int) ([]models.Transaction, int64, error) {
 	var list []models.Transaction
 	var total int64
 
 	query := r.db.Model(&models.Transaction{}).
 		Preload("Customer").
+		Preload("Customer.MembershipTier").
 		Preload("Cashier.Employee").
 		Preload("Items.Staff.Employee")
 
@@ -105,6 +108,10 @@ func (r *transactionRepository) FindAll(startDate, endDate, paymentMethod, statu
 	}
 	if status != "" {
 		query = query.Where("payment_status = ?", status)
+	}
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where("invoice_no ILIKE ? OR customer_name ILIKE ?", like, like)
 	}
 	if cashierID != nil && *cashierID != uuid.Nil {
 		query = query.Where("cashier_id = ?", *cashierID)
@@ -127,6 +134,13 @@ func (r *transactionRepository) FindAll(startDate, endDate, paymentMethod, statu
 
 	err := query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&list).Error
 	return list, total, err
+}
+
+func (r *transactionRepository) UpdateFields(id uuid.UUID, fields map[string]interface{}) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	return r.db.Model(&models.Transaction{}).Where("id = ?", id).Updates(fields).Error
 }
 
 func (r *transactionRepository) UpdateStatus(tx *gorm.DB, id uuid.UUID, status string) error {

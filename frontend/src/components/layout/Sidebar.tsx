@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import {
   LayoutDashboard,
   Store,
+  History,
   Camera,
   Scissors,
   Package,
@@ -155,6 +156,26 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
               <Store className="w-5 h-5" />
             </div>
             {!collapsed && <span className="truncate">POS Kasir</span>}
+          </NavLink>
+        )}
+
+        {/* History Transaksi */}
+        {hasAnyPermission(['pos:history', 'pos:view', 'pos:access']) && (
+          <NavLink
+            to="/pos/history"
+            className={({ isActive }) =>
+              clsx(
+                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',
+                isActive
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/80'
+              )
+            }
+          >
+            <div className="shrink-0 transition-transform group-hover:scale-110">
+              <History className="w-5 h-5" />
+            </div>
+            {!collapsed && <span className="truncate">History Transaksi</span>}
           </NavLink>
         )}
 

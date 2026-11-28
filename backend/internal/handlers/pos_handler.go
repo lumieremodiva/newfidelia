@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/fidelia/pos-backend/internal/middleware"
@@ -103,6 +104,26 @@ func (h *POSHandler) GetByID(c *gin.Context) {
 	SuccessResponse(c, trans)
 }
 
+// UpdateTransaction mengoreksi data pelengkap transaksi (catatan / identitas pelanggan).
+func (h *POSHandler) UpdateTransaction(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "ID transaksi tidak valid")
+		return
+	}
+	var input services.UpdateTransactionInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "format permintaan tidak valid: "+err.Error())
+		return
+	}
+	tx, err := h.posService.UpdateTransaction(id, input)
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	SuccessResponse(c, tx, "Transaksi berhasil diperbarui")
+}
+
 func (h *POSHandler) GetReceipt(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -122,6 +143,7 @@ func (h *POSHandler) ListTransactions(c *gin.Context) {
 	endDate := c.Query("end_date")
 	paymentMethod := c.Query("payment_method")
 	status := c.Query("status")
+	search := strings.TrimSpace(c.Query("search"))
 
 	// If user is Cashier (not Super Admin or Manager), strictly restrict view to today's transactions only
 	rolesVal, exists := c.Get(middleware.CtxRolesKey)
@@ -170,7 +192,7 @@ func (h *POSHandler) ListTransactions(c *gin.Context) {
 		limit = 100
 	}
 
-	list, total, err := h.posService.ListTransactions(startDate, endDate, paymentMethod, status, cashierID, customerID, page, limit)
+	list, total, err := h.posService.ListTransactions(startDate, endDate, paymentMethod, status, search, cashierID, customerID, page, limit)
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return

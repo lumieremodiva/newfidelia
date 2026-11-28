@@ -7,6 +7,7 @@ import { ReceiptModal } from '../../components/pos/ReceiptModal';
 import { CustomerSelectModal } from '../../components/pos/CustomerSelectModal';
 import { ServiceStaffSelectModal } from '../../components/pos/ServiceStaffSelectModal';
 import { serviceService } from '../../services/serviceService';
+import { categoryService } from '../../services/categoryService';
 import { inventoryService } from '../../services/inventoryService';
 import { discountService } from '../../services/discountService';
 import { customerService } from '../../services/customerService';
@@ -16,6 +17,7 @@ import { useToast } from '../../hooks/useToast';
 import {
   Service,
   Product,
+  Category,
   Customer,
   MembershipTier,
   DiscountRule,
@@ -47,6 +49,8 @@ export const POSCashierPage: React.FC = () => {
   // Data states
   const [services, setServices] = useState<Service[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  // Kategori dari menu Kategori -> dipakai sebagai tab di katalog kasir.
+  const [categories, setCategories] = useState<Category[]>([]);
   const [employees, setEmployees] = useState<StylistSummary[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [membershipTiers, setMembershipTiers] = useState<MembershipTier[]>([]);
@@ -68,17 +72,19 @@ export const POSCashierPage: React.FC = () => {
   useEffect(() => {
     const loadPOSData = async () => {
       try {
-        const [srvList, prodList, empList, custList, tierList, discList] = await Promise.all([
+        const [srvList, prodList, empList, custList, tierList, discList, catList] = await Promise.all([
           serviceService.getServices(),
           inventoryService.getProducts(),
           employeeService.getStylists(),
           customerService.getCustomers(),
           customerService.getMembershipTiers(),
           discountService.getDiscounts(),
+          categoryService.getCategories('SERVICE'),
         ]);
 
         setServices(srvList.filter((s) => s.is_active));
         setProducts(prodList.filter((p) => p.is_active));
+        setCategories(catList.filter((c) => c.is_active !== false));
         setEmployees(empList.filter((e) => e.is_active));
         setCustomers(custList);
         setMembershipTiers(tierList);
@@ -92,6 +98,30 @@ export const POSCashierPage: React.FC = () => {
 
     loadPOSData();
   }, []);
+
+  /**
+   * Menyimpan urutan tab hasil drag & drop. Kategori lama yang belum punya category_id
+   * (kunci "name:...") tidak bisa disimpan karena tidak punya id.
+   */
+  const handleReorderTabs = async (keys: string[]) => {
+    const items = keys
+      .map((key, index) => (key.startsWith('id:') ? { id: key.slice(3), order: index + 1 } : null))
+      .filter((item): item is { id: string; order: number } => item !== null);
+    if (items.length === 0) return;
+
+    try {
+      await categoryService.setPosTabOrder(items);
+      setCategories((prev) => {
+        const position = new Map(items.map((item) => [item.id, item.order]));
+        return prev.map((cat) =>
+          position.has(cat.id) ? { ...cat, pos_tab_order: position.get(cat.id) } : cat
+        );
+      });
+      toast.success('Urutan Tab Disimpan', 'Urutan tab katalog kasir berhasil diubah.');
+    } catch (err: any) {
+      toast.error('Gagal Menyimpan Urutan Tab', err.message || 'Terjadi kesalahan sistem.');
+    }
+  };
 
   const handleSelectItem = (item: Service | Product, type: 'SERVICE' | 'PRODUCT') => {
     if (type === 'SERVICE') {
@@ -306,6 +336,8 @@ export const POSCashierPage: React.FC = () => {
           <ProductCatalog
             services={services}
             products={products}
+            categories={categories}
+            onReorderTabs={handleReorderTabs}
             onSelectItem={handleSelectItem}
           />
         </div>

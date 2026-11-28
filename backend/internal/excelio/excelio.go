@@ -181,7 +181,9 @@ func Parse(data []byte) (*Document, error) {
 	if sheetName == "" {
 		return nil, fmt.Errorf("file Excel tidak memiliki sheet data")
 	}
-	raw, err := f.GetRows(sheetName)
+	// RawCellValue: read the stored value, not the displayed one. A price cell formatted as
+	// "#,##0" would otherwise arrive as "1,100,000" and could not be parsed reliably.
+	raw, err := f.GetRows(sheetName, excelize.Options{RawCellValue: true})
 	if err != nil {
 		return nil, err
 	}
@@ -237,15 +239,17 @@ func ParseMoney(value string) (float64, error) {
 		negative = true
 	}
 
-	switch {
-	case strings.Contains(cleaned, ","):
-		// Indonesian decimal comma: dots are thousands separators.
-		cleaned = strings.ReplaceAll(cleaned, ".", "")
-		cleaned = strings.Replace(cleaned, ",", ".", 1)
-	case thousandsPattern.MatchString(cleaned):
-		// "1.500.000" -> 1500000
-		cleaned = strings.ReplaceAll(cleaned, ".", "")
-	}
+	// Normalise the thousand/decimal separators.
+	//
+	// Both conventions are accepted, and a file may mix them (people paste prices from other
+	// systems):
+	//   1,100,000      -> comma thousands            -> 1100000
+	//   1.100.000      -> dot thousands              -> 1100000
+	//   1,100,000.50   -> comma thousands + dot dec  -> 1100000.5
+	//   1.100.000,50   -> dot thousands + comma dec  -> 1100000.5
+	//   1500,50        -> comma decimal              -> 1500.5
+	//   1500.50        -> dot decimal                -> 1500.5
+	cleaned = normaliseNumberSeparators(cleaned)
 
 	parsed, err := strconv.ParseFloat(cleaned, 64)
 	if err != nil {
@@ -257,16 +261,58 @@ func ParseMoney(value string) (float64, error) {
 	return roundRupiah(parsed), nil
 }
 
-// ParseInt parses an integer cell, tolerating thousand separators ("1.200" -> 1200).
+var (
+	commaThousandsPattern = regexp.MustCompile(`^\d{1,3}(,\d{3})+$`)
+)
+
+// normaliseNumberSeparators turns a human-formatted number into the plain "1234.56" form that
+// strconv.ParseFloat understands. It decides which separator is the decimal one by looking at
+// the rightmost separator, which is the only reliable rule when both are present.
+func normaliseNumberSeparators(value string) string {
+	hasComma := strings.Contains(value, ",")
+	hasDot := strings.Contains(value, ".")
+
+	switch {
+	case hasComma && hasDot:
+		// Mixed: the rightmost separator is the decimal separator.
+		if strings.LastIndex(value, ",") > strings.LastIndex(value, ".") {
+			// Dot thousands, comma decimal: 1.100.000,50
+			value = strings.ReplaceAll(value, ".", "")
+			return strings.Replace(value, ",", ".", 1)
+		}
+		// Comma thousands, dot decimal: 1,100,000.50
+		return strings.ReplaceAll(value, ",", "")
+
+	case hasComma:
+		// "1,100,000" (thousands) vs "1500,50" (decimal comma).
+		if commaThousandsPattern.MatchString(value) {
+			return strings.ReplaceAll(value, ",", "")
+		}
+		return strings.Replace(value, ",", ".", 1)
+
+	case hasDot:
+		// "1.500.000" (thousands) vs "1500.50" (decimal dot).
+		if thousandsPattern.MatchString(value) {
+			return strings.ReplaceAll(value, ".", "")
+		}
+		return value
+	}
+
+	return value
+}
+
+// ParseInt parses an integer cell, tolerating both thousand separators ("1.200" / "1,200").
 func ParseInt(value string) (int, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return 0, nil
 	}
-	if thousandsPattern.MatchString(raw) {
-		raw = strings.ReplaceAll(raw, ".", "")
+	// Reuse the money normaliser, then drop any decimal part ("1,200.0" -> 1200).
+	normalised := normaliseNumberSeparators(raw)
+	if idx := strings.Index(normalised, "."); idx >= 0 {
+		normalised = normalised[:idx]
 	}
-	parsed, err := strconv.Atoi(strings.TrimSpace(raw))
+	parsed, err := strconv.Atoi(strings.TrimSpace(normalised))
 	if err != nil {
 		return 0, fmt.Errorf("angka bulat tidak valid: %q", value)
 	}

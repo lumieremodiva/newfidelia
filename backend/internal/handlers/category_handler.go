@@ -74,6 +74,20 @@ func (h *CategoryHandler) Update(c *gin.Context) {
 	SuccessResponse(c, cat, "Kategori berhasil diperbarui")
 }
 
+// ReorderPosTabs menyimpan urutan tab katalog kasir hasil drag & drop.
+func (h *CategoryHandler) ReorderPosTabs(c *gin.Context) {
+	var items []services.PosTabOrderItem
+	if err := c.ShouldBindJSON(&items); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "format urutan tidak valid: "+err.Error())
+		return
+	}
+	if err := h.service.SetPosTabOrder(items); err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	SuccessResponse(c, gin.H{"updated": len(items)}, "Urutan tab kasir disimpan")
+}
+
 func (h *CategoryHandler) Delete(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -94,15 +108,24 @@ func (h *CategoryHandler) Delete(c *gin.Context) {
 	SuccessResponse(c, gin.H{"permanently_deleted": true}, "Kategori dihapus")
 }
 
-// DeleteAll removes every category that is not used by any service or product. Categories
-// still in use are reported back so the caller knows why nothing happened to them.
+// DeleteAll removes every category. Services and products attached to them are detached
+// first, so the salon never loses catalogue data just because it cleans up its categories.
 func (h *CategoryHandler) DeleteAll(c *gin.Context) {
-	count, err := h.service.DeleteAllEmptyCategories()
+	categories, detachedServices, detachedProducts, err := h.service.DeleteAllCategories()
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, "Gagal menghapus semua kategori: "+err.Error())
 		return
 	}
-	SuccessResponse(c, gin.H{"deleted": count}, fmt.Sprintf("%d kategori yang kosong berhasil dihapus", count))
+
+	message := fmt.Sprintf("%d kategori dihapus", categories)
+	if detachedServices > 0 || detachedProducts > 0 {
+		message = fmt.Sprintf("%s (%d layanan & %d produk dilepas dari kategori)", message, detachedServices, detachedProducts)
+	}
+	SuccessResponse(c, gin.H{
+		"deleted":           categories,
+		"detached_services": detachedServices,
+		"detached_products": detachedProducts,
+	}, message)
 }
 
 type AddCategoryItemRequest struct {

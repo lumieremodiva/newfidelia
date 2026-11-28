@@ -11,15 +11,22 @@ import (
 
 type CategoryService interface {
 	GetAllCategories(categoryType string) ([]models.Category, error)
+	// GetAllCategoriesIncludingDeleted is for the Excel importer only.
+	GetAllCategoriesIncludingDeleted() ([]models.Category, error)
+	// RestoreCategory revives a soft-deleted category (used when re-importing a name).
+	RestoreCategory(id uuid.UUID) error
+	// SetPosTabOrder menyimpan urutan tab kasir sesuai posisi hasil drag & drop.
+	SetPosTabOrder(items []PosTabOrderItem) error
 	GetCategoryByID(id uuid.UUID) (*models.Category, error)
 	CreateCategory(req CreateCategoryDTO) (*models.Category, error)
 	UpdateCategory(id uuid.UUID, req UpdateCategoryDTO) (*models.Category, error)
 	// DeleteCategory permanently removes an empty category and refuses to delete one that
 	// still groups services or products.
 	DeleteCategory(id uuid.UUID) (bool, error)
-	// DeleteAllEmptyCategories removes every category that still groups services or
-	// products, and reports how many were removed.
-	DeleteAllEmptyCategories() (int64, error)
+	// DeleteAllCategories deletes every category. Services and products that still reference
+	// a category are detached (not deleted), so no catalogue or sales data is lost. Returns
+	// the number of categories deleted and items detached.
+	DeleteAllCategories() (categories int64, services int64, products int64, err error)
 	AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error
 	RemoveItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error
 }
@@ -35,6 +42,14 @@ type UpdateCategoryDTO struct {
 	Type        *string `json:"type"`
 	Description *string `json:"description"`
 	IsActive    *bool   `json:"is_active"`
+	// ShowInPos = tampilkan kategori ini sebagai tab di katalog kasir.
+	ShowInPos *bool `json:"show_in_pos"`
+}
+
+// PosTabOrderItem adalah satu entri urutan tab kasir (1 = paling kiri).
+type PosTabOrderItem struct {
+	ID    uuid.UUID `json:"id" binding:"required"`
+	Order int       `json:"order"`
 }
 
 type categoryService struct {
@@ -49,6 +64,22 @@ func (s *categoryService) GetAllCategories(categoryType string) ([]models.Catego
 	return s.repo.FindAll(categoryType)
 }
 
+func (s *categoryService) GetAllCategoriesIncludingDeleted() ([]models.Category, error) {
+	return s.repo.FindAllIncludingDeleted()
+}
+
+func (s *categoryService) RestoreCategory(id uuid.UUID) error {
+	return s.repo.Restore(id)
+}
+
+func (s *categoryService) SetPosTabOrder(items []PosTabOrderItem) error {
+	orders := make(map[uuid.UUID]int, len(items))
+	for _, item := range items {
+		orders[item.ID] = item.Order
+	}
+	return s.repo.UpdatePosTabOrders(orders)
+}
+
 func (s *categoryService) GetCategoryByID(id uuid.UUID) (*models.Category, error) {
 	return s.repo.FindByID(id)
 }
@@ -59,6 +90,7 @@ func (s *categoryService) CreateCategory(req CreateCategoryDTO) (*models.Categor
 		Type:        req.Type,
 		Description: req.Description,
 		IsActive:    true,
+		ShowInPos:   true,
 	}
 	if err := s.repo.Create(cat); err != nil {
 		return nil, err
@@ -81,6 +113,9 @@ func (s *categoryService) UpdateCategory(id uuid.UUID, req UpdateCategoryDTO) (*
 		cat.Description = *req.Description
 	}
 
+	if req.ShowInPos != nil {
+		cat.ShowInPos = *req.ShowInPos
+	}
 	if req.IsActive != nil {
 		cat.IsActive = *req.IsActive
 	}
@@ -101,8 +136,8 @@ func (s *categoryService) DeleteCategory(id uuid.UUID) (bool, error) {
 	return true, s.repo.DeletePermanently(id)
 }
 
-func (s *categoryService) DeleteAllEmptyCategories() (int64, error) {
-	return s.repo.DeleteAllEmpty()
+func (s *categoryService) DeleteAllCategories() (int64, int64, int64, error) {
+	return s.repo.DeleteAllDetaching()
 }
 
 func (s *categoryService) AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error {

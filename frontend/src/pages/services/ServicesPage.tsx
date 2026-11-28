@@ -16,7 +16,9 @@ import {
   CheckCircle2,
   PackageCheck,
   CheckSquare,
-  Square
+  Square,
+  PanelTop,
+  PanelTopClose
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -27,6 +29,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '.
 import { useToast } from '../../hooks/useToast';
 import { useAuth } from '../../hooks/useAuth';
 import ImportExportButtons from '../../components/ui/ImportExportButtons';
+import { clsx } from 'clsx';
 import SearchableInfiniteSelect, { InfiniteSelectItem } from '../../components/ui/SearchableInfiniteSelect';
 
 export const ServicesPage: React.FC = () => {
@@ -110,6 +113,41 @@ export const ServicesPage: React.FC = () => {
   useEffect(() => {
     loadServicesData();
   }, []);
+
+  /**
+   * Menampilkan / menyembunyikan kategori layanan sebagai tab di katalog kasir.
+   * Pengaturan disimpan pada kategori, karena satu tab berisi semua layanan kategori itu.
+   */
+  const [posTabPendingId, setPosTabPendingId] = useState<string>('');
+
+  const categoryOfService = (srv: Service): Category | undefined =>
+    categories.find((cat) => cat.id === srv.category_id || cat.name === srv.category);
+
+  const handleTogglePosTab = async (srv: Service) => {
+    const cat = categoryOfService(srv);
+    if (!cat) {
+      toast.error('Kategori Belum Terhubung', `Layanan "${srv.name}" belum memiliki kategori.`);
+      return;
+    }
+    const next = cat.show_in_pos === false; // false -> true (tampilkan), selain itu sembunyikan
+    setPosTabPendingId(cat.id);
+    try {
+      await categoryService.updateCategory(cat.id, { show_in_pos: next });
+      setCategories((prev) =>
+        prev.map((item) => (item.id === cat.id ? { ...item, show_in_pos: next } : item))
+      );
+      toast.success(
+        next ? 'Tab Kasir Ditampilkan' : 'Tab Kasir Disembunyikan',
+        next
+          ? `Kategori "${cat.name}" kini muncul sebagai tab di kasir.`
+          : `Kategori "${cat.name}" tidak lagi muncul sebagai tab di kasir.`
+      );
+    } catch (err: any) {
+      toast.error('Gagal Mengubah Tab Kasir', err.message);
+    } finally {
+      setPosTabPendingId('');
+    }
+  };
 
   // Category items for SearchableInfiniteSelect (in Form Modal)
   const categorySelectItems: InfiniteSelectItem[] = useMemo(() => {
@@ -594,6 +632,40 @@ export const ServicesPage: React.FC = () => {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
+                        {(() => {
+                          const cat = categoryOfService(srv);
+                          const shown = cat ? cat.show_in_pos !== false : true;
+                          const disabled = !cat || posTabPendingId === cat?.id;
+                          return (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={disabled}
+                              onClick={() => handleTogglePosTab(srv)}
+                              className={clsx(
+                                'px-2 py-1 gap-1 text-[10px] font-bold border',
+                                disabled && 'opacity-40 cursor-not-allowed',
+                                shown
+                                  ? 'bg-brand-50 border-brand-200 text-brand-700 hover:bg-brand-100'
+                                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'
+                              )}
+                              title={
+                                !cat
+                                  ? 'Layanan ini belum punya kategori'
+                                  : shown
+                                  ? `Kategori "${cat.name}" TAMPIL sebagai tab di kasir — klik untuk menyembunyikan`
+                                  : `Kategori "${cat.name}" disembunyikan dari tab kasir — klik untuk menampilkan`
+                              }
+                            >
+                              {shown ? (
+                                <PanelTop className="w-3.5 h-3.5" />
+                              ) : (
+                                <PanelTopClose className="w-3.5 h-3.5" />
+                              )}
+                              <span>Tab</span>
+                            </Button>
+                          );
+                        })()}
                         <Button
                           size="sm"
                           variant="ghost"

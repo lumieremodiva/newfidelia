@@ -8,6 +8,8 @@ import AppLayout from './components/layout/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import POSCashierPage from './pages/pos/POSCashierPage';
+import TransactionHistoryPage from './pages/pos/TransactionHistoryPage';
+import TransactionDetailPage from './pages/pos/TransactionDetailPage';
 import ClosingShiftPage from './pages/pos/ClosingShiftPage';
 import AttendancePage from './pages/attendance/AttendancePage';
 import StylistPortalPage from './pages/stylist/StylistPortalPage';
@@ -68,6 +70,24 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute requiredPermission={['pos:view', 'pos:checkout', 'pos:access']}>
                   <POSCashierPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/pos/history"
+              element={
+                <ProtectedRoute requiredPermission={['pos:history', 'pos:view', 'pos:access']}>
+                  <TransactionHistoryPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/pos/history/:id"
+              element={
+                <ProtectedRoute requiredPermission={['pos:history', 'pos:view', 'pos:access']}>
+                  <TransactionDetailPage />
                 </ProtectedRoute>
               }
             />

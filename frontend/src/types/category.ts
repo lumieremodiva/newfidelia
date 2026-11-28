@@ -7,6 +7,10 @@ export interface Category {
   type: 'SERVICE' | 'PRODUCT' | 'BOTH';
   description?: string;
   is_active: boolean;
+  /** true = kategori ini tampil sebagai tab di katalog kasir. */
+  show_in_pos?: boolean;
+  /** Urutan tab kasir (1 = paling kiri); 0 = belum diatur. */
+  pos_tab_order?: number;
   item_count?: number;
   services?: Service[];
   products?: Product[];
@@ -26,4 +30,5 @@ export interface UpdateCategoryPayload {
   type?: 'SERVICE' | 'PRODUCT' | 'BOTH';
   description?: string;
   is_active?: boolean;
+  show_in_pos?: boolean;
 }

@@ -103,6 +103,17 @@ export interface Transaction {
   notes?: string;
   created_at: string;
   items: TransactionItem[];
+  /* Relasi yang ikut dikirim backend pada riwayat & detail transaksi. */
+  customer?: {
+    id: string;
+    name: string;
+    phone: string;
+    membership_tier?: { id: string; name: string } | null;
+  } | null;
+  cashier?: { id: string; full_name?: string; username?: string } | null;
+  voided_at?: string | null;
+  void_reason?: string;
+  points_earned?: number;
 }
 
 export interface TransactionItem {

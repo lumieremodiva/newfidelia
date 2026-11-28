@@ -197,7 +197,9 @@ func (h *ExcelHandler) ImportCategories(c *gin.Context) {
 		return
 	}
 
-	existing, err := h.catService.GetAllCategories("")
+	// Include soft-deleted rows: re-importing a name the admin deleted earlier must revive that
+	// category, not create a second one with the same name.
+	existing, err := h.catService.GetAllCategoriesIncludingDeleted()
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return
@@ -214,6 +216,7 @@ func (h *ExcelHandler) ImportCategories(c *gin.Context) {
 		desc    string
 		active  bool
 		id      *uuid.UUID
+		deleted bool
 	}
 	var plans []plan
 	seen := make(map[string]bool)
@@ -246,6 +249,7 @@ func (h *ExcelHandler) ImportCategories(c *gin.Context) {
 		if found, ok := byName[key]; ok {
 			id := found.ID
 			p.id = &id
+			p.deleted = found.DeletedAt.Valid
 		}
 		plans = append(plans, p)
 	}
@@ -275,6 +279,13 @@ func (h *ExcelHandler) ImportCategories(c *gin.Context) {
 			continue
 		}
 
+		if p.deleted {
+			// The category exists but was soft-deleted: bring it back instead of duplicating it.
+			if err := h.catService.RestoreCategory(*p.id); err != nil {
+				result.addError(p.row, "", "gagal mengaktifkan kembali kategori: "+err.Error())
+				break
+			}
+		}
 		name, catType, desc := p.name, p.catType, p.desc
 		if _, err := h.catService.UpdateCategory(*p.id, services.UpdateCategoryDTO{
 			Name: &name, Type: &catType, Description: &desc, IsActive: &p.active,
@@ -363,7 +374,9 @@ func (h *ExcelHandler) ImportServices(c *gin.Context) {
 		byName[strings.ToLower(strings.TrimSpace(svc.Name))] = svc
 	}
 
-	categories, err := h.catService.GetAllCategories("")
+	// Include soft-deleted categories so a previously deleted one is revived on use instead of
+	// making the whole import fail with "category not found".
+	categories, err := h.catService.GetAllCategoriesIncludingDeleted()
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return
@@ -458,6 +471,13 @@ func (h *ExcelHandler) ImportServices(c *gin.Context) {
 			if !ok {
 				result.addError(row.Number, "Kategori", fmt.Sprintf("kategori %q tidak ditemukan (buat dulu di sheet Kategori)", catName))
 				continue
+			}
+			// A previously deleted category is revived when the file references it again.
+			if cat.DeletedAt.Valid {
+				if err := h.catService.RestoreCategory(cat.ID); err != nil {
+					result.addError(row.Number, "Kategori", "gagal mengaktifkan kembali kategori: "+err.Error())
+					continue
+				}
 			}
 			id := cat.ID
 			p.categoryID = &id
@@ -599,7 +619,9 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 		byName[strings.ToLower(strings.TrimSpace(prod.Name))] = prod
 	}
 
-	categories, err := h.catService.GetAllCategories("")
+	// Include soft-deleted categories so a previously deleted one is revived on use instead of
+	// making the whole import fail with "category not found".
+	categories, err := h.catService.GetAllCategoriesIncludingDeleted()
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return
@@ -717,6 +739,13 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 			if !ok {
 				result.addError(row.Number, "Kategori", fmt.Sprintf("kategori %q tidak ditemukan (buat dulu di sheet Kategori)", catName))
 				continue
+			}
+			// A previously deleted category is revived when the file references it again.
+			if cat.DeletedAt.Valid {
+				if err := h.catService.RestoreCategory(cat.ID); err != nil {
+					result.addError(row.Number, "Kategori", "gagal mengaktifkan kembali kategori: "+err.Error())
+					continue
+				}
 			}
 			id := cat.ID
 			p.categoryID = &id
