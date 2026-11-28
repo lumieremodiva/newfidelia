@@ -35,3 +35,6 @@ coverage/
 # Cache build Go lokal lain (mis. .gocache-fidelia/, .gocache-tmp/)
 .gocache*/
 .mlai/
+
+# Backup database hasil reset-db.sh / reset-db.bat
+backups/
