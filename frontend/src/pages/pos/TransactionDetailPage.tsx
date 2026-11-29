@@ -252,6 +252,15 @@ export const TransactionDetailPage: React.FC = () => {
                           </div>
                           <div>
                             <p className="font-semibold text-slate-900">{item.name}</p>
+                            {(item.staff || []).length > 0 && (
+                              <p className="text-[10px] text-slate-500">
+                                Terapis:{' '}
+                                {(item.staff || [])
+                                  .map((s) => s.employee?.name || s.employee_name || '')
+                                  .filter(Boolean)
+                                  .join(', ')}
+                              </p>
+                            )}
                             {item.discount_amount > 0 && (
                               <p className="text-[10px] text-rose-600">
                                 diskon {formatRupiah(item.discount_amount)}
@@ -277,7 +286,7 @@ export const TransactionDetailPage: React.FC = () => {
         <div className="space-y-4">
           <Card className="border-slate-200/80 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-sm">Pelanggan & Petugas</CardTitle>
+              <CardTitle className="text-sm">Pelanggan & Kasir</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex items-start gap-2">
@@ -297,7 +306,7 @@ export const TransactionDetailPage: React.FC = () => {
                 </div>
               </div>
               <p className="text-[11px] text-slate-500 pt-1">
-                Petugas: <span className="font-semibold text-slate-700">{transaction.cashier_name || '-'}</span>
+                Kasir: <span className="font-semibold text-slate-700">{transaction.cashier_name || '-'}</span>
               </p>
               {transaction.notes && (
                 <p className="text-[11px] text-slate-500">

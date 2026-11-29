@@ -57,6 +57,18 @@ const todayKey = (): string => {
   return `${now.getFullYear()}-${month}-${day}`;
 };
 
+/** Nama terapis/stylist yang mengerjakan item transaksi (unik, urut kemunculan). */
+const therapistNamesOf = (transaction: Transaction): string => {
+  const names: string[] = [];
+  (transaction.items || []).forEach((item) => {
+    (item.staff || []).forEach((staff) => {
+      const name = staff.employee?.name || staff.employee_name || '';
+      if (name && !names.includes(name)) names.push(name);
+    });
+  });
+  return names.join(', ');
+};
+
 const memberNameOf = (transaction: Transaction): string => {
   const tier = (transaction as any).customer?.membership_tier?.name;
   return tier || (transaction.customer_id ? 'Member' : '-');
@@ -289,24 +301,25 @@ export const TransactionHistoryPage: React.FC = () => {
                   <TableHead className="font-bold whitespace-nowrap">Kode Transaksi</TableHead>
                   <TableHead className="font-bold">Nama</TableHead>
                   <TableHead className="font-bold">Member</TableHead>
+                  <TableHead className="font-bold">Therapist / Stylist</TableHead>
                   <TableHead className="font-bold">Metode Pembayaran</TableHead>
                   <TableHead className="font-bold text-right">Discount</TableHead>
                   <TableHead className="font-bold text-right">Total</TableHead>
-                  <TableHead className="font-bold">Petugas</TableHead>
+                  <TableHead className="font-bold">Kasir</TableHead>
                   <TableHead className="font-bold text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-12 text-slate-400">
+                    <TableCell colSpan={11} className="text-center py-12 text-slate-400">
                       <div className="inline-block w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                       <p className="text-xs">Memuat riwayat transaksi...</p>
                     </TableCell>
                   </TableRow>
                 ) : transactions.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-12 text-slate-400">
+                    <TableCell colSpan={11} className="text-center py-12 text-slate-400">
                       <ReceiptText className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                       <p className="text-sm font-semibold text-slate-600">Belum ada transaksi</p>
                       <p className="text-xs text-slate-400 mt-0.5">
@@ -343,6 +356,9 @@ export const TransactionHistoryPage: React.FC = () => {
                         {transaction.customer_name || 'Pelanggan Umum'}
                       </TableCell>
                       <TableCell className="text-slate-600">{memberNameOf(transaction)}</TableCell>
+                      <TableCell className="text-slate-700 font-medium">
+                        {therapistNamesOf(transaction) || '-'}
+                      </TableCell>
                       <TableCell className="text-slate-600">
                         {PAYMENT_LABELS[transaction.payment_method] || transaction.payment_method}
                       </TableCell>

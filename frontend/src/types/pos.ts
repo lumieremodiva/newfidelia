@@ -130,7 +130,8 @@ export interface TransactionItem {
   subtotal: number;
   staff?: {
     employee_id: string;
-    employee_name: string;
+    employee_name?: string;
+    employee?: { id: string; name: string; job_title?: string } | null;
     role_type: 'PRIMARY_STYLIST' | 'ASSISTANT';
     commission_split_percent: number;
     commission_earned: number;
