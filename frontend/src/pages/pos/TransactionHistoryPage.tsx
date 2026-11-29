@@ -302,8 +302,7 @@ export const TransactionHistoryPage: React.FC = () => {
                   <TableHead className="font-bold">Nama</TableHead>
                   <TableHead className="font-bold">Member</TableHead>
                   <TableHead className="font-bold">Metode Pembayaran</TableHead>
-                  <TableHead className="font-bold text-right">Discount</TableHead>
-                  <TableHead className="font-bold text-right">Total</TableHead>
+                  <TableHead className="font-bold text-right">Total Pembayaran</TableHead>
                   <TableHead className="font-bold">Kasir</TableHead>
                   <TableHead className="font-bold">Therapist / Stylist</TableHead>
                   <TableHead className="font-bold text-right">Aksi</TableHead>
@@ -312,14 +311,14 @@ export const TransactionHistoryPage: React.FC = () => {
               <TableBody>
                 {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center py-12 text-slate-400">
+                    <TableCell colSpan={10} className="text-center py-12 text-slate-400">
                       <div className="inline-block w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                       <p className="text-xs">Memuat riwayat transaksi...</p>
                     </TableCell>
                   </TableRow>
                 ) : transactions.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center py-12 text-slate-400">
+                    <TableCell colSpan={10} className="text-center py-12 text-slate-400">
                       <ReceiptText className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                       <p className="text-sm font-semibold text-slate-600">Belum ada transaksi</p>
                       <p className="text-xs text-slate-400 mt-0.5">
@@ -359,9 +358,7 @@ export const TransactionHistoryPage: React.FC = () => {
                       <TableCell className="text-slate-600">
                         {PAYMENT_LABELS[transaction.payment_method] || transaction.payment_method}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-rose-600">
-                        {transaction.discount_total > 0 ? `- ${formatRupiah(transaction.discount_total)}` : '-'}
-                      </TableCell>
+
                       <TableCell className="text-right font-mono font-bold text-slate-900">
                         {formatRupiah(transaction.total_amount)}
                       </TableCell>
