@@ -86,13 +86,25 @@ export const commissionService = {
   },
 
   getMyHistory: async (startDate?: string, endDate?: string, isPaid?: boolean): Promise<Commission[]> => {
-    const response = await apiClient.get<Commission[]>('/commissions/my-history', {
+    const response = await apiClient.get<any[]>('/commissions/my-history', {
       params: {
         start_date: startDate,
         end_date: endDate,
         is_paid: isPaid === undefined ? undefined : String(isPaid)
       }
     });
-    return Array.isArray(response.data) ? response.data : [];
+    const list = Array.isArray(response.data) ? response.data : [];
+    // Backend mengirim relasi bersarang (transaction_item.service / transaction_item.transaction);
+    // ratakan di sini supaya tabel rincian bisa langsung membacanya.
+    return list.map((raw: any) => {
+      const item = raw?.transaction_item ?? {};
+      const trx = item?.transaction ?? {};
+      return {
+        ...raw,
+        service_name: raw?.service_name || item?.service?.name || item?.name || '-',
+        invoice_no: raw?.invoice_no || trx?.invoice_no || '-',
+        customer_name: raw?.customer_name || trx?.customer_name || '',
+      } as Commission;
+    });
   }
 };

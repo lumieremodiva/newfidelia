@@ -13,6 +13,21 @@ type CommissionSummary struct {
 	PaidCommission  float64 `json:"paid_commission"`
 	UnpaidAmount    float64 `json:"unpaid_amount"`
 	TotalServices   int64   `json:"total_services"`
+	// RecentCommissions mengisi tabel "Rincian Komisi Transaksi Layanan" di portal karyawan.
+	// Sebelumnya field ini tidak pernah dikirim sehingga tabelnya selalu kosong.
+	RecentCommissions []CommissionLine `json:"recent_commissions"`
+}
+
+// CommissionLine adalah satu baris komisi yang sudah diratakan (flat) agar langsung bisa
+// ditampilkan di tabel frontend tanpa perlu menelusuri relasi bersarang.
+type CommissionLine struct {
+	ID           uuid.UUID `json:"id"`
+	InvoiceNo    string    `json:"invoice_no"`
+	ServiceName  string    `json:"service_name"`
+	CustomerName string    `json:"customer_name"`
+	EarnedDate   string    `json:"earned_date"`
+	Amount       float64   `json:"amount"`
+	IsPaid       bool      `json:"is_paid"`
 }
 
 type CommissionRepository interface {
@@ -84,11 +99,41 @@ func (r *commissionRepository) GetEmployeeSummary(employeeID uuid.UUID, startDat
 		return nil, err
 	}
 
+	// Rincian per transaksi (maksimal 200 baris) untuk tabel di portal.
+	details, err := r.FindByEmployee(employeeID, startDate, endDate, nil)
+	if err != nil {
+		return nil, err
+	}
+	lines := make([]CommissionLine, 0, len(details))
+	for i, comm := range details {
+		if i >= 200 {
+			break
+		}
+		line := CommissionLine{
+			ID:         comm.ID,
+			EarnedDate: comm.EarnedDate,
+			Amount:     comm.Amount,
+			IsPaid:     comm.IsPaid,
+		}
+		if comm.TransactionItem != nil {
+			line.ServiceName = comm.TransactionItem.Name
+			if comm.TransactionItem.Service != nil && comm.TransactionItem.Service.Name != "" {
+				line.ServiceName = comm.TransactionItem.Service.Name
+			}
+			if comm.TransactionItem.Transaction != nil {
+				line.InvoiceNo = comm.TransactionItem.Transaction.InvoiceNo
+				line.CustomerName = comm.TransactionItem.Transaction.CustomerName
+			}
+		}
+		lines = append(lines, line)
+	}
+
 	return &CommissionSummary{
-		TotalCommission: roundMoney(row.TotalCommission),
-		PaidCommission:  roundMoney(row.PaidCommission),
-		UnpaidAmount:    roundMoney(row.UnpaidAmount),
-		TotalServices:   row.TotalServices,
+		RecentCommissions: lines,
+		TotalCommission:   roundMoney(row.TotalCommission),
+		PaidCommission:    roundMoney(row.PaidCommission),
+		UnpaidAmount:      roundMoney(row.UnpaidAmount),
+		TotalServices:     row.TotalServices,
 	}, nil
 }
 

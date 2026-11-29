@@ -47,8 +47,15 @@ export const StylistPortalPage: React.FC = () => {
 
   // Date Range filter states
   const getTodayStr = () => new Date().toISOString().split('T')[0];
+  // Default komisi = awal bulan ini s/d hari ini, supaya komisi yang sudah dikerjakan
+  // tidak tampak kosong hanya karena transaksinya bukan hari ini.
+  const getMonthStartStr = () => {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    return `${now.getFullYear()}-${month}-01`;
+  };
   const [commDateRange, setCommDateRange] = useState<DateRange>({
-    startDate: getTodayStr(),
+    startDate: getMonthStartStr(),
     endDate: getTodayStr(),
   });
   const [attDateRange, setAttDateRange] = useState<DateRange>({
@@ -328,7 +335,9 @@ export const StylistPortalPage: React.FC = () => {
                       </TableCell>
                       <TableCell className="text-xs font-semibold">{comm.service_name}</TableCell>
                       <TableCell className="text-xs">{comm.customer_name}</TableCell>
-                      <TableCell className="font-mono text-xs">{comm.earned_date}</TableCell>
+                      <TableCell className="font-mono text-xs">
+                        {formatDateDMY(comm.earned_date)}
+                      </TableCell>
                       <TableCell className="font-mono font-bold text-xs text-emerald-600">
                         Rp {comm.amount.toLocaleString('id-ID')}
                       </TableCell>

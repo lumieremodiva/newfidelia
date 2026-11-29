@@ -46,6 +46,18 @@ const formatDateTime = (value?: string): string => {
 
 const formatRupiah = (value?: number): string => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
 
+/** Nama terapis/stylist yang mengerjakan transaksi ini (unik). */
+const therapistNamesOf = (transaction: Transaction): string[] => {
+  const names: string[] = [];
+  (transaction.items || []).forEach((item) => {
+    (item.staff || []).forEach((staff) => {
+      const name = staff.employee?.name || staff.employee_name || '';
+      if (name && !names.includes(name)) names.push(name);
+    });
+  });
+  return names;
+};
+
 export const TransactionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -286,7 +298,7 @@ export const TransactionDetailPage: React.FC = () => {
         <div className="space-y-4">
           <Card className="border-slate-200/80 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-sm">Pelanggan & Kasir</CardTitle>
+              <CardTitle className="text-sm">Pelanggan, Kasir & Therapist</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex items-start gap-2">
@@ -308,6 +320,20 @@ export const TransactionDetailPage: React.FC = () => {
               <p className="text-[11px] text-slate-500 pt-1">
                 Kasir: <span className="font-semibold text-slate-700">{transaction.cashier_name || '-'}</span>
               </p>
+              <div className="pt-1">
+                <p className="text-[11px] text-slate-500">Therapist / Stylist:</p>
+                {therapistNamesOf(transaction).length > 0 ? (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {therapistNamesOf(transaction).map((name) => (
+                      <Badge key={name} variant="purple" size="sm">
+                        {name}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400 font-semibold">-</p>
+                )}
+              </div>
               {transaction.notes && (
                 <p className="text-[11px] text-slate-500">
                   Catatan: <span className="italic">{transaction.notes}</span>

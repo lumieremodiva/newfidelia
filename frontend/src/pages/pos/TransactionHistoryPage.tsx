@@ -301,11 +301,11 @@ export const TransactionHistoryPage: React.FC = () => {
                   <TableHead className="font-bold whitespace-nowrap">Kode Transaksi</TableHead>
                   <TableHead className="font-bold">Nama</TableHead>
                   <TableHead className="font-bold">Member</TableHead>
-                  <TableHead className="font-bold">Therapist / Stylist</TableHead>
                   <TableHead className="font-bold">Metode Pembayaran</TableHead>
                   <TableHead className="font-bold text-right">Discount</TableHead>
                   <TableHead className="font-bold text-right">Total</TableHead>
                   <TableHead className="font-bold">Kasir</TableHead>
+                  <TableHead className="font-bold">Therapist / Stylist</TableHead>
                   <TableHead className="font-bold text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
@@ -356,9 +356,6 @@ export const TransactionHistoryPage: React.FC = () => {
                         {transaction.customer_name || 'Pelanggan Umum'}
                       </TableCell>
                       <TableCell className="text-slate-600">{memberNameOf(transaction)}</TableCell>
-                      <TableCell className="text-slate-700 font-medium">
-                        {therapistNamesOf(transaction) || '-'}
-                      </TableCell>
                       <TableCell className="text-slate-600">
                         {PAYMENT_LABELS[transaction.payment_method] || transaction.payment_method}
                       </TableCell>
@@ -369,6 +366,9 @@ export const TransactionHistoryPage: React.FC = () => {
                         {formatRupiah(transaction.total_amount)}
                       </TableCell>
                       <TableCell className="text-slate-600">{transaction.cashier_name || '-'}</TableCell>
+                      <TableCell className="text-slate-700 font-medium">
+                        {therapistNamesOf(transaction) || '-'}
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
