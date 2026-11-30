@@ -39,6 +39,27 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLogoutClick }) => {
   const { user, hasPermission, hasAnyPermission, hasRole, isStylist, logout } = useAuth();
+
+  // Pemisah "MASTER DATA" hanya tampil bila akun ini memang punya akses ke salah satu menu
+  // master data di bawahnya, supaya tidak ada judul menggantung untuk akun staf biasa.
+  const canSeeMasterData = hasAnyPermission([
+    'service:view',
+    'service:manage',
+    'category:view',
+    'product:view',
+    'unit:view',
+    'inventory:view',
+    'discount:view',
+    'charge:view',
+    'payroll:view',
+    'payroll:manage',
+    'customer:view',
+    'customer:manage',
+    'membership:view',
+    'payment_method:view',
+    'user:view',
+    'rbac:manage',
+  ]);
   const location = useLocation();
 
   // Expand services dropdown automatically if on a /services subroute
@@ -262,6 +283,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
             </div>
             {!collapsed && <span className="truncate">Booking & Jadwal</span>}
           </NavLink>
+        )}
+
+        {/* Pemisah: bagian aplikasi (operasional) vs MASTER DATA */}
+        {canSeeMasterData && (
+          <div className={clsx('pt-4 pb-1', collapsed && 'pt-3')} role="separator" aria-label="Master Data">
+            <div className="flex items-center gap-2 px-1">
+              <span className="h-px flex-1 bg-slate-700" />
+              {!collapsed && (
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500 whitespace-nowrap">
+                  Master Data
+                </span>
+              )}
+              <span className={clsx('h-px bg-slate-700', collapsed ? 'flex-1' : 'w-8')} />
+            </div>
+          </div>
         )}
 
         {/* DROPDOWN: Layanan & Produk */}
