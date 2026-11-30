@@ -8,6 +8,7 @@ import { appointmentService } from '../../services/appointmentService';
 import { commissionService } from '../../services/payrollService';
 import { rbacService } from '../../services/rbacService';
 import { verseService } from '../../services/verseService';
+import { SHOW_APPOINTMENTS } from '../../config/features';
 import { useCartStore } from '../../store/useCartStore';
 import {
   Transaction,
@@ -207,7 +208,7 @@ export const DashboardPage: React.FC = () => {
             attendanceService.getMyHistory().then(setMyAttendances).catch(() => setMyAttendances([]))
           );
         }
-        if (!isManagement || canViewOwnAppointments) {
+        if (SHOW_APPOINTMENTS && (!isManagement || canViewOwnAppointments)) {
           promises.push(
             appointmentService.getMySchedule().then(setMyAppointments).catch(() => setMyAppointments([]))
           );
@@ -598,7 +599,8 @@ export const DashboardPage: React.FC = () => {
             </div>
           </Card>
 
-          {/* Janji Temu Hari Ini */}
+          {/* Janji Temu Hari Ini — disembunyikan lewat feature flag */}
+          {SHOW_APPOINTMENTS && (
           <Card className="p-5 flex items-center justify-between border-slate-200/80 hover:shadow-md transition-shadow">
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Janji Temu Saya</p>
@@ -613,6 +615,7 @@ export const DashboardPage: React.FC = () => {
               <Calendar className="w-6 h-6" />
             </div>
           </Card>
+          )}
         </div>
       )}
 
@@ -964,8 +967,9 @@ export const DashboardPage: React.FC = () => {
           </Card>
 
           {/* Grid: My Appointments & My Attendance */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* My Appointments Schedule */}
+          <div className={SHOW_APPOINTMENTS ? 'grid grid-cols-1 lg:grid-cols-2 gap-6' : 'grid grid-cols-1 gap-6'}>
+            {/* My Appointments Schedule — disembunyikan lewat feature flag */}
+            {SHOW_APPOINTMENTS && (
             <Card>
               <CardHeader>
                 <CardTitle>Jadwal Janji Temu Saya</CardTitle>
@@ -1041,6 +1045,7 @@ export const DashboardPage: React.FC = () => {
                 </Table>
               </CardContent>
             </Card>
+            )}
 
             {/* My Attendance Logs */}
             <Card>

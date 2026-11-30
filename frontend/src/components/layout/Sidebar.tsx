@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { SHOW_APPOINTMENTS } from '../../config/features';
 import {
   LayoutDashboard,
   Store,
@@ -242,8 +243,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
           </NavLink>
         )}
 
-        {/* Booking & Jadwal */}
-        {hasAnyPermission(['appointment:view', 'appointment:view_own', 'appointment:manage']) && (
+        {/* Booking & Jadwal — disembunyikan lewat feature flag (kode tetap utuh) */}
+        {SHOW_APPOINTMENTS &&
+          hasAnyPermission(['appointment:view', 'appointment:view_own', 'appointment:manage']) && (
           <NavLink
             to="/appointments"
             className={({ isActive }) =>
