@@ -24,8 +24,8 @@ FROM nginx:1.27-alpine
 
 # Main config moves pid/temp paths to /tmp so the worker can run as a non-root user,
 # and the server block listens on 8080 instead of the privileged port 80.
-COPY nginx.main.conf /etc/nginx/nginx.conf
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=644 nginx.main.conf /etc/nginx/nginx.conf
+COPY --chmod=644 nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copy built assets from builder stage
 COPY --from=builder /app/dist /usr/share/nginx/html

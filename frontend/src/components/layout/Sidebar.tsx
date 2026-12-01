@@ -38,11 +38,13 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLogoutClick }) => {
-  const { user, hasPermission, hasAnyPermission, hasRole, isStylist, logout } = useAuth();
+  const { user, hasPermission, hasAnyPermission, isCashier, isStylist: isEmployee, logout } = useAuth();
+
+  const showMasterData = !isCashier && !isEmployee;
 
   // Pemisah "MASTER DATA" hanya tampil bila akun ini memang punya akses ke salah satu menu
   // master data di bawahnya, supaya tidak ada judul menggantung untuk akun staf biasa.
-  const canSeeMasterData = hasAnyPermission([
+  const canSeeMasterData = showMasterData && hasAnyPermission([
     'service:view',
     'service:manage',
     'category:view',
@@ -144,25 +146,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
       {/* Navigation Items */}
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
         {/* Dashboard */}
-        <NavLink
-          to="/dashboard"
-          className={({ isActive }) =>
-            clsx(
-              'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',
-              isActive
-                ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/80'
-            )
-          }
-        >
-          <div className="shrink-0 transition-transform group-hover:scale-110">
-            <LayoutDashboard className="w-5 h-5" />
-          </div>
-          {!collapsed && <span className="truncate">Dashboard</span>}
-        </NavLink>
+        {!isEmployee && (
+          <NavLink
+            to="/dashboard"
+            className={({ isActive }) =>
+              clsx(
+                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',
+                isActive
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/80'
+              )
+            }
+          >
+            <div className="shrink-0 transition-transform group-hover:scale-110">
+              <LayoutDashboard className="w-5 h-5" />
+            </div>
+            {!collapsed && <span className="truncate">Dashboard</span>}
+          </NavLink>
+        )}
 
         {/* POS Kasir */}
-        {hasAnyPermission(['pos:view', 'pos:checkout', 'pos:access']) && (
+        {!isEmployee && hasAnyPermission(['pos:view', 'pos:checkout', 'pos:access']) && (
           <NavLink
             to="/pos"
             className={({ isActive }) =>
@@ -182,7 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* History Transaksi */}
-        {hasAnyPermission(['pos:history', 'pos:view', 'pos:access']) && (
+        {!isEmployee && hasAnyPermission(['pos:history', 'pos:view', 'pos:access']) && (
           <NavLink
             to="/pos/history"
             className={({ isActive }) =>
@@ -202,7 +206,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* Closing Kasir / Rekap Shift */}
-        {(hasAnyPermission(['pos:history', 'pos:view', 'pos:access', 'report:view'])) && (
+        {!isEmployee && hasAnyPermission(['pos:history', 'pos:view', 'pos:access', 'report:view']) && (
           <NavLink
             to="/pos/closing"
             className={({ isActive }) =>
@@ -265,7 +269,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* Booking & Jadwal — disembunyikan lewat feature flag (kode tetap utuh) */}
-        {SHOW_APPOINTMENTS &&
+        {!isEmployee && SHOW_APPOINTMENTS &&
           hasAnyPermission(['appointment:view', 'appointment:view_own', 'appointment:manage']) && (
           <NavLink
             to="/appointments"
@@ -301,7 +305,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* DROPDOWN: Layanan & Produk */}
-        {hasAnyPermission(['service:view', 'service:manage']) && (
+        {showMasterData && hasAnyPermission(['service:view', 'service:manage']) && (
           <div className="space-y-1">
             <button
               type="button"
@@ -408,7 +412,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* Inventori & Stok */}
-        {hasPermission('inventory:view') && (
+        {showMasterData && hasPermission('inventory:view') && (
           <NavLink
             to="/inventory"
             className={({ isActive }) =>
@@ -428,7 +432,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* DROPDOWN: Charge & Diskon */}
-        {hasAnyPermission(['discount:view', 'charge:view', 'charge:manage']) && (
+        {showMasterData && hasAnyPermission(['discount:view', 'charge:view', 'charge:manage']) && (
           <div className="space-y-1">
             <button
               type="button"
@@ -505,7 +509,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* DROPDOWN: Gaji & Komisi (Khusus Administrator / Manager dengan payroll:manage) */}
-        {hasAnyPermission(['payroll:view', 'payroll:create', 'payroll:update', 'payroll:manage']) && (
+        {showMasterData && hasAnyPermission(['payroll:view', 'payroll:create', 'payroll:update', 'payroll:manage']) && (
           <div className="space-y-1">
             <button
               type="button"
@@ -611,8 +615,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
           </div>
         )}
 
-        {/* MENU TUNGGAL: Gaji (Khusus Karyawan / Employee yang tidak memiliki akses manage payroll) */}
-        {!hasAnyPermission(['payroll:view', 'payroll:create', 'payroll:update', 'payroll:manage']) && (hasPermission('payroll:view_own') || isStylist) && (
+        {/* Slip gaji pribadi untuk akun dengan akses Master Data tanpa akses kelola payroll */}
+        {showMasterData && !hasAnyPermission(['payroll:view', 'payroll:create', 'payroll:update', 'payroll:manage']) && hasPermission('payroll:view_own') && (
           <NavLink
             to="/payroll/my-slips"
             className={({ isActive }) =>
@@ -632,7 +636,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* Membership */}
-        {hasAnyPermission(['customer:view', 'customer:create', 'customer:update', 'customer:delete', 'customer:manage']) && (
+        {showMasterData && hasAnyPermission(['customer:view', 'customer:create', 'customer:update', 'customer:delete', 'customer:manage']) && (
           <NavLink
             to="/customers"
             className={({ isActive }) =>
@@ -652,7 +656,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* Metode Pembayaran Master Data */}
-        {hasAnyPermission(['payment_method:view', 'payment_method:manage', 'pos:checkout']) && (
+        {showMasterData && hasAnyPermission(['payment_method:view', 'payment_method:manage', 'pos:checkout']) && (
           <NavLink
             to="/payment-methods"
             className={({ isActive }) =>
@@ -672,7 +676,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
         )}
 
         {/* DROPDOWN: User & Access Management */}
-        {hasAnyPermission(['user:view', 'role:view', 'matrix:view', 'position:view', 'rbac:manage', 'user:manage']) && (
+        {showMasterData && hasAnyPermission(['user:view', 'role:view', 'matrix:view', 'position:view', 'rbac:manage', 'user:manage']) && (
           <div className="space-y-1">
             <button
               type="button"
