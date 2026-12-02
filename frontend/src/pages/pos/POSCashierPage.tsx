@@ -22,6 +22,7 @@ import {
   MembershipTier,
   DiscountRule,
   StylistSummary,
+  ServiceStockUsage,
   Transaction,
 } from '../../types';
 import Button from '../../components/ui/Button';
@@ -139,9 +140,10 @@ export const POSCashierPage: React.FC = () => {
     service: Service,
     primaryStaff: { id: string; name: string },
     assistantStaff?: { id: string; name: string } | null,
-    splitRatio?: number
+    splitRatio?: number,
+    stockUsage?: ServiceStockUsage[]
   ) => {
-    addServiceWithStaff(service, primaryStaff, assistantStaff, splitRatio);
+    addServiceWithStaff(service, primaryStaff, assistantStaff, splitRatio, stockUsage);
     const assistantText = assistantStaff ? ` + Asisten: ${assistantStaff.name}` : '';
     toast.success('Layanan Ditambahkan', `${service.name} (Stylist: ${primaryStaff.name}${assistantText}) dimasukkan ke keranjang.`);
   };
@@ -150,6 +152,11 @@ export const POSCashierPage: React.FC = () => {
     setCompletedTransaction(tx);
     clearCart();
     setIsReceiptModalOpen(true);
+    void inventoryService.getProducts()
+      .then(list => setProducts(list.filter(product => product.is_active)))
+      .catch(() => {
+        // Checkout already succeeded. The backend still validates stock on subsequent sales.
+      });
   };
 
   const handleSelectCustomerAndProceed = (cust: Customer) => {
@@ -374,6 +381,7 @@ export const POSCashierPage: React.FC = () => {
           setSelectedServiceForStaff(null);
         }}
         service={selectedServiceForStaff}
+        products={products}
         employees={employees}
         onConfirm={handleConfirmServiceStaff}
       />

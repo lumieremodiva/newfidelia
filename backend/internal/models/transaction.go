@@ -49,7 +49,8 @@ type Transaction struct {
 	Items            []TransactionItem `gorm:"foreignKey:TransactionID" json:"items,omitempty"`
 
 	// Flattened cashier name for the thermal receipt (it printed a hardcoded placeholder).
-	CashierName string `gorm:"-" json:"cashier_name,omitempty"`
+	CashierName          string                  `gorm:"-" json:"cashier_name,omitempty"`
+	UnassignedStockUsage []TransactionStockUsage `gorm:"-" json:"unassigned_stock_usage,omitempty"`
 }
 
 func (t *Transaction) AfterFind(*gorm.DB) error {
@@ -77,10 +78,18 @@ type TransactionItem struct {
 	Subtotal       float64        `gorm:"type:numeric(15,2);not null" json:"subtotal"`
 	DeletedAt      gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`
 
-	Service     *Service               `gorm:"foreignKey:ServiceID" json:"service,omitempty"`
-	Product     *Product               `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	Transaction *Transaction           `gorm:"foreignKey:TransactionID" json:"transaction,omitempty"`
-	Staff       []TransactionItemStaff `gorm:"foreignKey:TransactionItemID" json:"staff,omitempty"`
+	Service     *Service                `gorm:"foreignKey:ServiceID" json:"service,omitempty"`
+	Product     *Product                `gorm:"foreignKey:ProductID" json:"product,omitempty"`
+	Transaction *Transaction            `gorm:"foreignKey:TransactionID" json:"transaction,omitempty"`
+	Staff       []TransactionItemStaff  `gorm:"foreignKey:TransactionItemID" json:"staff,omitempty"`
+	StockUsage  []TransactionStockUsage `gorm:"-" json:"stock_usage,omitempty"`
+}
+
+type TransactionStockUsage struct {
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+	Quantity float64   `json:"quantity"`
+	Unit     string    `json:"unit"`
 }
 
 type TransactionItemStaff struct {

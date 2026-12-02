@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { CartItem, Customer, DiscountRule, POSCartSummary, Service, Product } from '../types';
+import { CartItem, Customer, DiscountRule, POSCartSummary, Service, Product, ServiceStockUsage } from '../types';
 import { posService } from '../services/posService';
 
 export interface OrderTab {
@@ -50,7 +50,8 @@ interface CartState {
     service: Service,
     primaryStaff: { id: string; name: string },
     assistantStaff?: { id: string; name: string } | null,
-    splitRatio?: number
+    splitRatio?: number,
+    stockUsage?: ServiceStockUsage[]
   ) => void;
   removeItem: (cartItemId: string) => void;
   updateQty: (cartItemId: string, qty: number) => void;
@@ -243,7 +244,8 @@ export const useCartStore = create<CartState>((set, get) => ({
     service: Service,
     primaryStaff: { id: string; name: string },
     assistantStaff?: { id: string; name: string } | null,
-    splitRatio: number = 70
+    splitRatio: number = 70,
+    stockUsage: ServiceStockUsage[] = []
   ) => {
     const { items } = get();
     const cartItemId = 'c-item-' + Date.now() + '-' + Math.random().toString(36).substring(7);
@@ -277,7 +279,8 @@ export const useCartStore = create<CartState>((set, get) => ({
       discount_amount: 0,
       final_price: service.price,
       subtotal: service.price,
-      staff_assignments: staffAssignments
+      staff_assignments: staffAssignments,
+      stock_usage: stockUsage
     };
 
     const newItems = [...items, newItem];

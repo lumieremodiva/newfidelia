@@ -28,16 +28,17 @@ type Product struct {
 }
 
 type StockMovement struct {
-	ID             uuid.UUID  `gorm:"type:uuid;default:uuid_generate_v4();primaryKey" json:"id"`
-	ProductID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"product_id"`
-	MovementType   string     `gorm:"type:varchar(30);not null" json:"movement_type"` // 'PURCHASE_IN', 'SERVICE_USAGE_OUT', 'RETAIL_SALE_OUT', 'ADJUSTMENT', 'RETURN'
-	ReferenceID    *uuid.UUID `gorm:"type:uuid" json:"reference_id,omitempty"`
-	Quantity       float64    `gorm:"type:numeric(15,2);not null" json:"quantity"` // Positive (in) / Negative (out)
-	CostAtTime     float64    `gorm:"type:numeric(15,2);not null" json:"cost_at_time"`
-	RemainingStock float64    `gorm:"type:numeric(15,2);not null" json:"remaining_stock"`
-	Notes          string     `gorm:"type:text" json:"notes"`
-	CreatedBy      *uuid.UUID `gorm:"type:uuid;index" json:"created_by,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
+	ID                uuid.UUID  `gorm:"type:uuid;default:uuid_generate_v4();primaryKey" json:"id"`
+	ProductID         uuid.UUID  `gorm:"type:uuid;not null;index" json:"product_id"`
+	MovementType      string     `gorm:"type:varchar(30);not null" json:"movement_type"` // 'PURCHASE_IN', 'SERVICE_USAGE_OUT', 'RETAIL_SALE_OUT', 'ADJUSTMENT', 'RETURN'
+	ReferenceID       *uuid.UUID `gorm:"type:uuid;index" json:"reference_id,omitempty"`
+	TransactionItemID *uuid.UUID `gorm:"type:uuid" json:"transaction_item_id,omitempty"`
+	Quantity          float64    `gorm:"type:numeric(15,2);not null" json:"quantity"` // Positive (in) / Negative (out)
+	CostAtTime        float64    `gorm:"type:numeric(15,2);not null" json:"cost_at_time"`
+	RemainingStock    float64    `gorm:"type:numeric(15,2);not null" json:"remaining_stock"`
+	Notes             string     `gorm:"type:text" json:"notes"`
+	CreatedBy         *uuid.UUID `gorm:"type:uuid;index" json:"created_by,omitempty"`
+	CreatedAt         time.Time  `json:"created_at"`
 
 	Product *Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
 }

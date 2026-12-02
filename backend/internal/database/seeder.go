@@ -124,6 +124,7 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 
 		// 16. Laporan & Analytics (Reports)
 		{Code: "report:view", Name: "Lihat Laporan Keuangan & Omzet", Module: "Reports", Action: "VIEW", Description: "Melihat laporan penjualan, laba, dan inventori"},
+		{Code: "cash:manage", Name: "Kelola Kas Operasional", Module: "Pengeluaran", Action: "MANAGE", Description: "Melihat saldo kas dan mencatat setoran atau pengeluaran"},
 
 		// 17. Metode Pembayaran & MDR Charge (Payment Methods)
 		{Code: "payment_method:view", Name: "Lihat Metode Pembayaran", Module: "Metode Pembayaran", Action: "VIEW", Description: "Melihat daftar metode pembayaran dan tarif charge MDR"},
@@ -219,6 +220,7 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 				"payroll:view", "payroll:view_own", "payroll:create", "payroll:update", "payroll:delete",
 				// 15. Laporan Keuangan (READ Only)
 				"report:view",
+				"cash:manage",
 				// 16. Metode Pembayaran (CRUD)
 				"payment_method:view", "payment_method:manage",
 			},
@@ -232,6 +234,7 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 			PermCodes: []string{
 				// POS Kasir (Transaksi terbatas hari ini di backend)
 				"pos:view", "pos:checkout", "pos:history",
+				"cash:manage",
 				// Metode Pembayaran (READ Only untuk kasir)
 				"payment_method:view",
 				// Inventori & Mutasi (READ Only)

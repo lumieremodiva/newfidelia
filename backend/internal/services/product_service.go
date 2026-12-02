@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"math"
 	"strings"
 
 	"github.com/fidelia/pos-backend/internal/models"
@@ -162,7 +163,7 @@ func (s *productService) UpdateProduct(id uuid.UUID, input ProductUpdateInput, u
 		input.SellPrice = &rounded
 	}
 	if input.StockQty != nil {
-		rounded := roundMoney(*input.StockQty)
+		rounded := math.Round(*input.StockQty*100) / 100
 		input.StockQty = &rounded
 	}
 

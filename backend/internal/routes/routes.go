@@ -95,6 +95,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	commHandler := handlers.NewCommissionHandler(commService)
 	pmHandler := handlers.NewPaymentMethodHandler(pmService)
 	chargeHandler := handlers.NewAdditionalChargeHandler(chargeService)
+	cashHandler := handlers.NewCashHandler(db)
 	excelHandler := handlers.NewExcelHandler(catService, srvService, prodService, custService)
 
 	// API v1 Routes
@@ -118,6 +119,11 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		protected := api.Group("")
 		protected.Use(middleware.AuthMiddleware(userRepo, cfg))
 		{
+			cash := protected.Group("/cash", middleware.RequireAnyPermission("cash:manage"))
+			cash.GET("", cashHandler.Get)
+			cash.PUT("/entries/:id", cashHandler.Save)
+			cash.DELETE("/entries/:id", middleware.RequireAnyRole("manager"), cashHandler.Delete)
+
 			// 2. RBAC & Roles
 			roles := protected.Group("/roles")
 			{

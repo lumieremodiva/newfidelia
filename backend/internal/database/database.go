@@ -150,6 +150,7 @@ func ConnectDB(cfg *config.Config) (*gorm.DB, error) {
 		&models.PayrollRecordItem{},
 		&models.PaymentMethod{},
 		&models.AdditionalCharge{},
+		&models.CashEntry{},
 		&models.Verse{},
 	)
 	if err != nil {

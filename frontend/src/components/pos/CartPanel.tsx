@@ -273,6 +273,12 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                 </div>
               )}
 
+              {item.stock_usage?.map(stock => (
+                <p key={stock.product_id} className="text-[11px] text-slate-600">
+                  {stock.name} · {stock.quantity.toLocaleString('id-ID')} {stock.unit} per layanan
+                </p>
+              ))}
+
               {/* Qty & Subtotal */}
               <div className="pt-1.5 border-t border-slate-200/60 flex items-center justify-between">
                 <div className="flex items-center gap-2">

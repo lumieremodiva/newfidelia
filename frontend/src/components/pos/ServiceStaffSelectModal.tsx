@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Service, StylistSummary } from '../../types';
+import { Product, Service, ServiceStockUsage, StylistSummary } from '../../types';
 import {
   Scissors,
   User,
@@ -11,10 +11,13 @@ import {
   Clock,
   Check,
   AlertCircle,
-  Plus
+  Plus,
+  Package,
+  Trash2
 } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
+import Input from '../ui/Input';
 import SearchableInfiniteSelect from '../ui/SearchableInfiniteSelect';
 
 interface ServiceStaffSelectModalProps {
@@ -22,11 +25,13 @@ interface ServiceStaffSelectModalProps {
   onClose: () => void;
   service: Service | null;
   employees: StylistSummary[];
+  products: Product[];
   onConfirm: (
     service: Service,
     primaryStaff: { id: string; name: string },
     assistantStaff?: { id: string; name: string } | null,
-    splitRatio?: number
+    splitRatio?: number,
+    stockUsage?: ServiceStockUsage[]
   ) => void;
 }
 
@@ -35,8 +40,23 @@ export const ServiceStaffSelectModal: React.FC<ServiceStaffSelectModalProps> = (
   onClose,
   service,
   employees,
+  products,
   onConfirm,
 }) => {
+  const [stockRows, setStockRows] = useState<{ product: Product; quantity: string }[]>([]);
+  const stockOptions = products
+    .filter(product => product.stock_qty > 0 && !stockRows.some(row => row.product.id === product.id))
+    .map(product => ({
+      value: product.id,
+      label: product.name,
+      subLabel: `${product.sku} · Stok ${product.stock_qty.toLocaleString('id-ID')} ${product.unit}`,
+    }));
+  const validStockRows = stockRows.every(row => {
+    const quantity = Number(row.quantity);
+    const cents = quantity * 100;
+    return quantity >= 0.01 && quantity <= row.product.stock_qty && Math.abs(cents - Math.round(cents)) < 0.000001;
+  });
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPrimaryStaffId, setSelectedPrimaryStaffId] = useState<string>('');
   const [includeAssistant, setIncludeAssistant] = useState<boolean>(false);
@@ -47,6 +67,7 @@ export const ServiceStaffSelectModal: React.FC<ServiceStaffSelectModalProps> = (
   useEffect(() => {
     if (isOpen) {
       setSearchQuery('');
+      setStockRows([]);
       setIncludeAssistant(false);
       setSelectedAssistantStaffId('');
       setSplitRatio(70);
@@ -100,7 +121,7 @@ export const ServiceStaffSelectModal: React.FC<ServiceStaffSelectModalProps> = (
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!service || !selectedPrimaryStaff) return;
+    if (!service || !selectedPrimaryStaff || !validStockRows) return;
 
     onConfirm(
       service,
@@ -108,7 +129,13 @@ export const ServiceStaffSelectModal: React.FC<ServiceStaffSelectModalProps> = (
       includeAssistant && selectedAssistantStaff
         ? { id: selectedAssistantStaff.id, name: selectedAssistantStaff.name }
         : null,
-      splitRatio
+      splitRatio,
+      stockRows.map(({ product, quantity }) => ({
+        product_id: product.id,
+        name: product.name,
+        unit: product.unit,
+        quantity: Number(quantity),
+      }))
     );
     onClose();
   };
@@ -149,7 +176,7 @@ export const ServiceStaffSelectModal: React.FC<ServiceStaffSelectModalProps> = (
               type="button"
               variant="primary"
               onClick={handleSubmit}
-              disabled={!selectedPrimaryStaff}
+              disabled={!selectedPrimaryStaff || !validStockRows}
               leftIcon={<Plus className="w-4 h-4" />}
               className="text-xs font-bold shadow-md shadow-brand-700/20"
             >
@@ -309,6 +336,52 @@ export const ServiceStaffSelectModal: React.FC<ServiceStaffSelectModalProps> = (
             </div>
           )}
         </div>
+
+        <section className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+          <h3 className="flex items-center gap-1.5 font-bold text-slate-800">
+            <Package className="h-4 w-4 text-brand-600" />
+            3. Penggunaan Stok Barang (Opsional)
+          </h3>
+          <p className="text-slate-600">Isi jumlah tambahan per layanan, di luar bahan yang sudah tercatat di resep.</p>
+          {stockOptions.length > 0 && (
+            <SearchableInfiniteSelect
+              placeholder="Pilih barang yang digunakan"
+              searchPlaceholder="Cari nama barang..."
+              options={stockOptions}
+              value=""
+              onChange={id => {
+                const product = products.find(item => item.id === id);
+                if (product) setStockRows(rows => [...rows, { product, quantity: '' }]);
+              }}
+              multiple={false}
+              size="sm"
+            />
+          )}
+          {stockOptions.length === 0 && stockRows.length === 0 && (
+            <p className="text-slate-500">Tidak ada barang dengan stok tersedia.</p>
+          )}
+          {stockRows.map(({ product, quantity }) => (
+            <div key={product.id} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-slate-800">{product.name}</p>
+                <p className="text-slate-500">Stok {product.stock_qty.toLocaleString('id-ID')} {product.unit}</p>
+              </div>
+              <div className="w-28">
+                <Input id={`stock-usage-${product.id}`} aria-label={`Jumlah ${product.name} dalam ${product.unit}`}
+                  type="number" inputMode="decimal" min="0.01" step="0.01" max={product.stock_qty}
+                  placeholder={product.unit} value={quantity} onChange={event => {
+                    const value = event.target.value;
+                    setStockRows(rows => rows.map(row => row.product.id === product.id ? { ...row, quantity: value } : row));
+                  }} />
+              </div>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Hapus ${product.name}`}
+                onClick={() => setStockRows(rows => rows.filter(row => row.product.id !== product.id))}>
+                <Trash2 className="h-4 w-4 text-rose-600" />
+              </Button>
+            </div>
+          ))}
+          {!validStockRows && <p className="text-rose-600">Isi jumlah positif dengan maksimal 2 desimal dan sesuai stok tersedia.</p>}
+        </section>
       </div>
     </Modal>
   );

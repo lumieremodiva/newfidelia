@@ -18,6 +18,13 @@ export interface CartStaffAssignment {
   commission_split_percent: number; // e.g. 70 for primary, 30 for assistant
 }
 
+export interface ServiceStockUsage {
+  product_id: string;
+  name: string;
+  unit: string;
+  quantity: number;
+}
+
 export interface CartItem {
   cart_item_id: string; // Unique client UUID for cart item
   item_type: 'SERVICE' | 'PRODUCT';
@@ -31,6 +38,7 @@ export interface CartItem {
   final_price: number;
   subtotal: number;
   staff_assignments: CartStaffAssignment[];
+  stock_usage?: ServiceStockUsage[];
 }
 
 export interface POSCartSummary {
@@ -53,6 +61,7 @@ export interface CheckoutItemPayload {
   service_id?: string;
   product_id?: string;
   qty: number;
+  stock_usage?: Pick<ServiceStockUsage, 'product_id' | 'quantity'>[];
   staff: {
     employee_id: string;
     role_type: 'PRIMARY_STYLIST' | 'ASSISTANT';
@@ -103,6 +112,7 @@ export interface Transaction {
   notes?: string;
   created_at: string;
   items: TransactionItem[];
+  unassigned_stock_usage?: TransactionStockUsage[];
   /* Relasi yang ikut dikirim backend pada riwayat & detail transaksi. */
   customer?: {
     id: string;
@@ -114,6 +124,13 @@ export interface Transaction {
   voided_at?: string | null;
   void_reason?: string;
   points_earned?: number;
+}
+
+export interface TransactionStockUsage {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
 }
 
 export interface TransactionItem {
@@ -128,6 +145,7 @@ export interface TransactionItem {
   final_price: number;
   qty: number;
   subtotal: number;
+  stock_usage?: TransactionStockUsage[];
   staff?: {
     employee_id: string;
     employee_name?: string;

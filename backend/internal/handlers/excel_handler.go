@@ -135,11 +135,11 @@ func requireColumns(doc *excelio.Document, required []string) error {
 // respondImport writes the result (400 when there are row errors and nothing was written).
 func respondImport(c *gin.Context, result ImportResult, written int) {
 	if len(result.Errors) > 0 {
-		c.JSON(http.StatusBadRequest, APIResponse{
-			Success: false,
-			Error:   fmt.Sprintf("import dibatalkan: %d baris bermasalah, tidak ada data yang disimpan", len(result.Errors)),
-			Data:    result,
-		})
+		message := fmt.Sprintf("Import dibatalkan: %d baris bermasalah, tidak ada data yang disimpan.", len(result.Errors))
+		if written > 0 {
+			message = fmt.Sprintf("Import terhenti setelah %d baris tersimpan.", written)
+		}
+		c.JSON(http.StatusBadRequest, APIResponse{Success: false, Error: message, Data: result})
 		return
 	}
 	if written == 0 {
@@ -581,8 +581,8 @@ func (h *ExcelHandler) ExportProducts(c *gin.Context) {
 			prod.Unit,
 			formatRupiah(prod.CostPrice),
 			formatRupiah(prod.SellPrice),
-			formatRupiah(prod.StockQty),
-			formatRupiah(prod.MinStockAlert),
+			fmt.Sprintf("%.2f", prod.StockQty),
+			fmt.Sprintf("%.2f", prod.MinStockAlert),
 			boolToYaTidak(prod.IsActive),
 		})
 	}
@@ -703,20 +703,16 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 		stock := 0.0
 		isStockSet := stockRaw != ""
 		if isStockSet {
-			stock, err = excelio.ParseMoney(stockRaw)
+			stock, err = excelio.ParseStockQuantity(stockRaw)
 			if err != nil {
 				result.addError(row.Number, "Stok", err.Error())
-				continue
-			}
-			if stock < 0 {
-				result.addError(row.Number, "Stok", "stok tidak boleh negatif")
 				continue
 			}
 		}
 
 		minStock := 0.0
 		if raw := row.Get("Min Stok"); raw != "" {
-			minStock, err = excelio.ParseMoney(raw)
+			minStock, err = excelio.ParseStockQuantity(raw)
 			if err != nil {
 				result.addError(row.Number, "Min Stok", err.Error())
 				continue

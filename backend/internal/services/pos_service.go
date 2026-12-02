@@ -18,8 +18,10 @@ import (
 )
 
 const (
-	itemTypeService = "SERVICE"
-	itemTypeProduct = "PRODUCT"
+	itemTypeService    = "SERVICE"
+	itemTypeProduct    = "PRODUCT"
+	recipeServiceUsage = "SERVICE_USAGE_OUT"
+	manualServiceUsage = "MANUAL_SERVICE_USAGE_OUT"
 
 	rolePrimaryStylist = "PRIMARY_STYLIST"
 	roleAssistant      = "ASSISTANT"
@@ -50,12 +52,18 @@ type StaffAssignmentInput struct {
 	CommissionSplitPercent float64 `json:"commission_split_percent"`
 }
 
+type ServiceStockUsageInput struct {
+	ProductID uuid.UUID `json:"product_id"`
+	Quantity  float64   `json:"quantity"` // Stock units per service
+}
+
 type CheckoutItemInput struct {
-	ItemType  string                 `json:"item_type" binding:"required,oneof=SERVICE PRODUCT"`
-	ServiceID *uuid.UUID             `json:"service_id,omitempty"`
-	ProductID *uuid.UUID             `json:"product_id,omitempty"`
-	Qty       int                    `json:"qty" binding:"required,gt=0"`
-	Staff     []StaffAssignmentInput `json:"staff,omitempty"`
+	ItemType   string                   `json:"item_type" binding:"required,oneof=SERVICE PRODUCT"`
+	ServiceID  *uuid.UUID               `json:"service_id,omitempty"`
+	ProductID  *uuid.UUID               `json:"product_id,omitempty"`
+	Qty        int                      `json:"qty" binding:"required,gt=0"`
+	Staff      []StaffAssignmentInput   `json:"staff,omitempty"`
+	StockUsage []ServiceStockUsageInput `json:"stock_usage,omitempty"`
 }
 
 // CheckoutRequest only carries what the cashier is allowed to decide: which items, how
@@ -106,15 +114,16 @@ type POSService interface {
 
 // resolvedItem is a cart line whose price, name and entity were read from the database.
 type resolvedItem struct {
-	ItemType  string
-	ServiceID *uuid.UUID
-	ProductID *uuid.UUID
-	Name      string
-	UnitPrice float64
-	Qty       int
-	Service   *models.Service
-	Product   *models.Product
-	Staff     []StaffAssignmentInput
+	ItemType   string
+	ServiceID  *uuid.UUID
+	ProductID  *uuid.UUID
+	Name       string
+	UnitPrice  float64
+	Qty        int
+	Service    *models.Service
+	Product    *models.Product
+	Staff      []StaffAssignmentInput
+	StockUsage []ServiceStockUsageInput
 	// NormalizedStaff is filled during Checkout after validation.
 	NormalizedStaff []StaffAssignmentInput
 }
@@ -194,17 +203,32 @@ func (s *posService) resolveItems(items []CheckoutItemInput) ([]resolvedItem, er
 			if !service.IsActive {
 				return nil, fmt.Errorf("item #%d: service [%s] is no longer active", i+1, service.Name)
 			}
+			for _, usage := range item.StockUsage {
+				cents := usage.Quantity * 100
+				if usage.ProductID == uuid.Nil || !(usage.Quantity >= 0.01 && usage.Quantity <= 9999999999999/float64(item.Qty)) ||
+					math.Abs(cents-math.Round(cents)) > 0.000001 {
+					return nil, fmt.Errorf("item #%d: penggunaan stok harus memiliki barang dan jumlah positif (maksimal 2 desimal)", i+1)
+				}
+				product, err := s.prodRepo.FindByID(usage.ProductID)
+				if err != nil || !product.IsActive {
+					return nil, fmt.Errorf("item #%d: barang untuk penggunaan stok tidak ditemukan atau tidak aktif", i+1)
+				}
+			}
 			resolved = append(resolved, resolvedItem{
-				ItemType:  itemTypeService,
-				ServiceID: item.ServiceID,
-				Name:      service.Name,
-				UnitPrice: service.Price,
-				Qty:       item.Qty,
-				Service:   service,
-				Staff:     item.Staff,
+				ItemType:   itemTypeService,
+				ServiceID:  item.ServiceID,
+				Name:       service.Name,
+				UnitPrice:  service.Price,
+				Qty:        item.Qty,
+				Service:    service,
+				Staff:      item.Staff,
+				StockUsage: item.StockUsage,
 			})
 
 		case itemTypeProduct:
+			if len(item.StockUsage) > 0 {
+				return nil, fmt.Errorf("item #%d: penggunaan stok hanya berlaku untuk layanan", i+1)
+			}
 			if item.ProductID == nil || *item.ProductID == uuid.Nil {
 				return nil, fmt.Errorf("item #%d: product_id is required for a PRODUCT item", i+1)
 			}
@@ -503,8 +527,16 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 				for _, recipe := range service.Recipes {
 					deductQty := recipe.QuantityUsed * float64(item.Qty)
 					notes := fmt.Sprintf("BOM Usage for %s (Invoice: %s)", service.Name, invoiceNo)
-					if err := s.prodRepo.DeductStock(tx, recipe.ProductID, deductQty, "SERVICE_USAGE_OUT", &trans.ID, notes, &cashierUserID); err != nil {
+					if err := s.prodRepo.DeductStock(tx, recipe.ProductID, deductQty, recipeServiceUsage, &trans.ID, notes, &cashierUserID, &txItem.ID); err != nil {
 						return fmt.Errorf("BOM stock deduction failed: %w", err)
+					}
+				}
+
+				for _, usage := range item.StockUsage {
+					deductQty := math.Round(usage.Quantity*100) * float64(item.Qty) / 100
+					notes := fmt.Sprintf("Penggunaan tambahan untuk %s (%s)", service.Name, invoiceNo)
+					if err := s.prodRepo.DeductStock(tx, usage.ProductID, deductQty, manualServiceUsage, &trans.ID, notes, &cashierUserID, &txItem.ID); err != nil {
+						return fmt.Errorf("gagal mengurangi stok pemakaian layanan: %w", err)
 					}
 				}
 
@@ -558,7 +590,7 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 
 			case itemTypeProduct:
 				notes := fmt.Sprintf("Retail sale (Invoice: %s)", invoiceNo)
-				if err := s.prodRepo.DeductStock(tx, item.Product.ID, float64(item.Qty), "RETAIL_SALE_OUT", &trans.ID, notes, &cashierUserID); err != nil {
+				if err := s.prodRepo.DeductStock(tx, item.Product.ID, float64(item.Qty), "RETAIL_SALE_OUT", &trans.ID, notes, &cashierUserID, nil); err != nil {
 					return fmt.Errorf("retail product stock deduction failed: %w", err)
 				}
 			}
@@ -821,6 +853,19 @@ func (s *posService) VoidTransaction(cashierUserID uuid.UUID, transactionID uuid
 			}
 		}
 
+		// Manual usage is restored from the posted movements, independent of today's recipes.
+		var manualMovements []models.StockMovement
+		if err := tx.Where("reference_id = ? AND movement_type = ?", trans.ID, manualServiceUsage).
+			Order("product_id, id").Find(&manualMovements).Error; err != nil {
+			return fmt.Errorf("failed to load manual service stock movements: %w", err)
+		}
+		for _, movement := range manualMovements {
+			notes := fmt.Sprintf("Void return: %s", movement.Notes)
+			if err := s.prodRepo.AddStock(tx, movement.ProductID, -movement.Quantity, "RETURN", 0, &trans.ID, notes, &cashierUserID); err != nil {
+				return fmt.Errorf("failed to restore manual service stock: %w", err)
+			}
+		}
+
 		// 3. Give the customer back what the sale consumed.
 		if trans.CustomerID != nil {
 			if trans.PaymentMethod == "DEPOSIT" && trans.TotalAmount > 0 {
@@ -850,7 +895,62 @@ func isDuplicateInvoiceError(err error) bool {
 }
 
 func (s *posService) GetTransactionByID(id uuid.UUID) (*models.Transaction, error) {
-	return s.txRepo.FindByID(id)
+	trans, err := s.txRepo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	itemsByID := make(map[uuid.UUID]*models.TransactionItem)
+	itemsByNote := make(map[string]*models.TransactionItem)
+	for i := range trans.Items {
+		item := &trans.Items[i]
+		if item.ItemType != itemTypeService {
+			continue
+		}
+		itemsByID[item.ID] = item
+		// Old movements recorded the service name in their note. Attach them only
+		// when a single service line matches. Duplicate names remain at invoice level.
+		for _, note := range []string{
+			fmt.Sprintf("BOM Usage for %s (Invoice: %s)", item.Name, trans.InvoiceNo),
+			fmt.Sprintf("Penggunaan tambahan untuk %s (%s)", item.Name, trans.InvoiceNo),
+		} {
+			if _, exists := itemsByNote[note]; exists {
+				itemsByNote[note] = nil
+			} else {
+				itemsByNote[note] = item
+			}
+		}
+	}
+
+	var movements []models.StockMovement
+	if err := s.txRepo.GetDB().
+		Preload("Product", func(db *gorm.DB) *gorm.DB {
+			return db.Unscoped().Select("id", "name", "unit")
+		}).
+		Where("reference_id = ? AND movement_type IN ? AND quantity < 0", trans.ID, []string{recipeServiceUsage, manualServiceUsage}).
+		Order("created_at, id").Find(&movements).Error; err != nil {
+		return nil, fmt.Errorf("failed to load transaction stock usage: %w", err)
+	}
+	for _, movement := range movements {
+		usage := models.TransactionStockUsage{ID: movement.ID, Name: "Barang", Quantity: -movement.Quantity}
+		if movement.Product != nil {
+			usage.Name = movement.Product.Name
+			usage.Unit = movement.Product.Unit
+		}
+
+		var item *models.TransactionItem
+		if movement.TransactionItemID != nil {
+			item = itemsByID[*movement.TransactionItemID]
+		} else {
+			item = itemsByNote[movement.Notes]
+		}
+		if item != nil {
+			item.StockUsage = append(item.StockUsage, usage)
+		} else {
+			trans.UnassignedStockUsage = append(trans.UnassignedStockUsage, usage)
+		}
+	}
+	return trans, nil
 }
 
 func (s *posService) GetTransactionByInvoice(invoiceNo string) (*models.Transaction, error) {

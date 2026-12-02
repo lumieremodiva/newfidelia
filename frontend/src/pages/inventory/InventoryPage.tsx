@@ -5,6 +5,7 @@ import {
   Package,
   Plus,
   Edit2,
+  Trash2,
   TrendingDown,
   TrendingUp,
   AlertTriangle,
@@ -16,15 +17,26 @@ import {
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import ImportExportButtons from '../../components/ui/ImportExportButtons';
 import Modal from '../../components/ui/Modal';
+import ConfirmModal from '../../components/ui/ConfirmModal';
 import Badge from '../../components/ui/Badge';
 import Tabs from '../../components/ui/Tabs';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
 import { useToast } from '../../hooks/useToast';
+import { useAuth } from '../../hooks/useAuth';
 import SearchableInfiniteSelect from '../../components/ui/SearchableInfiniteSelect';
+
+const MAX_PRICE = 9_999_999_999_999;
 
 export const InventoryPage: React.FC = () => {
   const toast = useToast();
+  const { hasAnyPermission } = useAuth();
+  const canImportProducts = hasAnyPermission(['product:create', 'product:update', 'product:manage', 'inventory:manage']);
+  const canCreateProduct = hasAnyPermission(['product:create', 'product:manage']);
+  const canEditProduct = hasAnyPermission(['product:update', 'product:manage']);
+  const canDeleteProduct = hasAnyPermission(['product:delete', 'product:manage']);
+  const canAdjustStock = hasAnyPermission(['inventory:update', 'inventory:manage']);
   const [activeTab, setActiveTab] = useState<string>('RETAIL');
   const [products, setProducts] = useState<Product[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
@@ -33,7 +45,6 @@ export const InventoryPage: React.FC = () => {
 
   // Create Product Modal
   const [isProductModalOpen, setIsProductModalOpen] = useState<boolean>(false);
-  const [editingProdId, setEditingProdId] = useState<string | null>(null);
   const [sku, setSku] = useState<string>('');
   const [name, setName] = useState<string>('');
   const [category, setCategory] = useState<ProductCategory>('RETAIL');
@@ -42,6 +53,12 @@ export const InventoryPage: React.FC = () => {
   const [sellPrice, setSellPrice] = useState<number>(0);
   const [stockQty, setStockQty] = useState<number>(10);
   const [minAlert, setMinAlert] = useState<number>(5);
+
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [productEdit, setProductEdit] = useState({ costPrice: '', sellPrice: '', unit: '' });
+  const [savingProductEdit, setSavingProductEdit] = useState(false);
+  const [deleteProduct, setDeleteProduct] = useState<Product | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Stock Opname Modal
   const [isOpnameModalOpen, setIsOpnameModalOpen] = useState<boolean>(false);
@@ -69,7 +86,6 @@ export const InventoryPage: React.FC = () => {
   }, []);
 
   const handleOpenCreate = () => {
-    setEditingProdId(null);
     setSku((activeTab === 'RETAIL' ? 'RET-' : 'BB-') + Math.floor(1000 + Math.random() * 9000));
     setName('');
     setCategory(activeTab === 'BACKBAR' ? 'BACKBAR' : 'RETAIL');
@@ -89,37 +105,79 @@ export const InventoryPage: React.FC = () => {
     }
 
     try {
-      if (editingProdId) {
-        await inventoryService.updateProduct(editingProdId, {
-          sku,
-          name,
-          category,
-          unit,
-          cost_price: costPrice,
-          sell_price: sellPrice,
-          stock_qty: stockQty,
-          min_stock_alert: minAlert,
-        });
-        toast.success('Produk Diperbarui', `${name} berhasil diubah.`);
-      } else {
-        await inventoryService.createProduct({
-          sku,
-          name,
-          category,
-          unit,
-          cost_price: costPrice,
-          sell_price: sellPrice,
-          stock_qty: stockQty,
-          min_stock_alert: minAlert,
-          is_active: true,
-        });
-        toast.success('Produk Ditambahkan', `${name} berhasil masuk inventori.`);
-      }
+      await inventoryService.createProduct({
+        sku,
+        name,
+        category,
+        unit,
+        cost_price: costPrice,
+        sell_price: sellPrice,
+        stock_qty: stockQty,
+        min_stock_alert: minAlert,
+        is_active: true,
+      });
+      toast.success('Produk Ditambahkan', `${name} berhasil masuk inventori.`);
 
       setIsProductModalOpen(false);
       loadInventoryData();
     } catch (err: any) {
       toast.error('Gagal Menyimpan Produk', err.message);
+    }
+  };
+
+  const handleSaveProductEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editingProduct || !canEditProduct || savingProductEdit) return;
+
+    const pricesValid = [productEdit.costPrice, productEdit.sellPrice].every(value => {
+      const price = Number(value);
+      return value.trim() !== '' && Number.isSafeInteger(price) && price >= 0 && price <= MAX_PRICE;
+    });
+    if (!pricesValid) {
+      toast.error('Harga Tidak Valid', 'Masukkan HPP dan harga jual dalam rupiah bulat dari Rp 0 hingga Rp 9.999.999.999.999.');
+      return;
+    }
+
+    const editedUnit = productEdit.unit.trim();
+    if (!editedUnit || editedUnit.length > 30) {
+      toast.error('Satuan Tidak Valid', 'Isi satuan dengan maksimal 30 karakter.');
+      return;
+    }
+
+    const cost = Number(productEdit.costPrice);
+    const sell = Number(productEdit.sellPrice);
+    const changes: Partial<Product> = {
+      ...(cost !== editingProduct.cost_price && { cost_price: cost }),
+      ...(sell !== editingProduct.sell_price && { sell_price: sell }),
+      ...(editedUnit !== editingProduct.unit && { unit: editedUnit }),
+    };
+
+    setSavingProductEdit(true);
+    try {
+      const updated = await inventoryService.updateProduct(editingProduct.id, changes);
+      setProducts(current => current.map(product => product.id === updated.id ? updated : product));
+      setEditingProduct(null);
+      toast.success('Produk Diperbarui', editingProduct.name);
+    } catch (error) {
+      toast.error('Gagal Memperbarui Produk', error instanceof Error ? error.message : 'Coba lagi.');
+    } finally {
+      setSavingProductEdit(false);
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!deleteProduct || !canDeleteProduct || deleting) return;
+
+    setDeleting(true);
+    try {
+      const permanent = await inventoryService.deleteProduct(deleteProduct.id);
+      setProducts(current => current.filter(product => product.id !== deleteProduct.id));
+      toast.success(permanent ? 'Produk Dihapus' : 'Produk Dinonaktifkan', deleteProduct.name);
+      setDeleteProduct(null);
+    } catch (error) {
+      toast.error('Gagal Menghapus Produk', error instanceof Error ? error.message : 'Coba lagi.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -169,23 +227,26 @@ export const InventoryPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Inventori & Manajemen Stok Salon
+            Stok Barang
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Produk Ritel Pelanggan • Bahan Baku Backbar • Stock Opname • Audit Trail Mutasi Stok
           </p>
         </div>
 
-        {activeTab !== 'MOVEMENTS' && (
-          <Button
-            variant="primary"
-            leftIcon={<Plus className="w-4 h-4" />}
-            onClick={handleOpenCreate}
-            className="shadow-sm font-bold text-xs"
-          >
-            Tambah Produk Baru
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ImportExportButtons entity="products" canImport={canImportProducts} onImported={loadInventoryData} />
+          {canCreateProduct && activeTab !== 'MOVEMENTS' && (
+            <Button
+              variant="primary"
+              leftIcon={<Plus className="w-4 h-4" />}
+              onClick={handleOpenCreate}
+              className="shadow-sm font-bold text-xs"
+            >
+              Tambah Produk Baru
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Tabs & Search */}
@@ -217,7 +278,7 @@ export const InventoryPage: React.FC = () => {
                 {activeTab === 'RETAIL' && <TableHead>Harga Jual</TableHead>}
                 <TableHead>Sisa Stok</TableHead>
                 <TableHead>Status Stok</TableHead>
-                <TableHead>Aksi</TableHead>
+                {(canEditProduct || canDeleteProduct || canAdjustStock) && <TableHead>Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -248,18 +309,32 @@ export const InventoryPage: React.FC = () => {
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenOpname(prod)}
-                        className="text-xs"
-                      >
-                        Stock Opname
-                      </Button>
-                    </div>
-                  </TableCell>
+                  {(canEditProduct || canDeleteProduct || canAdjustStock) && (
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        {canEditProduct && (
+                          <Button type="button" variant="ghost" size="icon" title="Edit harga dan satuan"
+                            aria-label={`Edit harga dan satuan ${prod.name}`} onClick={() => {
+                              setProductEdit({ costPrice: String(prod.cost_price), sellPrice: String(prod.sell_price), unit: prod.unit });
+                              setEditingProduct(prod);
+                            }}>
+                            <Edit2 className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        )}
+                        {canDeleteProduct && (
+                          <Button type="button" variant="ghost" size="icon" title="Hapus produk"
+                            aria-label={`Hapus ${prod.name}`} className="text-rose-600" onClick={() => setDeleteProduct(prod)}>
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        )}
+                        {canAdjustStock && (
+                          <Button size="sm" variant="outline" onClick={() => handleOpenOpname(prod)} className="text-xs">
+                            Stock Opname
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -296,7 +371,7 @@ export const InventoryPage: React.FC = () => {
                       variant={
                         m.movement_type === 'PURCHASE_IN'
                           ? 'success'
-                          : m.movement_type === 'SERVICE_USAGE_OUT'
+                          : (m.movement_type === 'SERVICE_USAGE_OUT' || m.movement_type === 'MANUAL_SERVICE_USAGE_OUT')
                           ? 'brand'
                           : m.movement_type === 'RETAIL_SALE_OUT'
                           ? 'purple'
@@ -304,7 +379,7 @@ export const InventoryPage: React.FC = () => {
                       }
                       size="sm"
                     >
-                      {m.movement_type}
+                      {m.movement_type === 'MANUAL_SERVICE_USAGE_OUT' ? 'Pemakaian Layanan (POS)' : m.movement_type}
                     </Badge>
                   </TableCell>
                   <TableCell
@@ -323,11 +398,45 @@ export const InventoryPage: React.FC = () => {
         </div>
       )}
 
-      {/* Product Create/Edit Modal */}
+      <Modal
+        isOpen={!!editingProduct}
+        onClose={() => { if (!savingProductEdit) setEditingProduct(null); }}
+        title="Edit Harga dan Satuan"
+        description={editingProduct?.name}
+        size="sm"
+      >
+        <form onSubmit={handleSaveProductEdit} className="space-y-4">
+          <Input label="Harga Beli (HPP) dalam Rp" type="number" min={0} max={MAX_PRICE} step={1}
+            value={productEdit.costPrice} onChange={event => setProductEdit({ ...productEdit, costPrice: event.target.value })}
+            disabled={savingProductEdit} required />
+          <Input label="Harga Jual (Rp)" type="number" min={0} max={MAX_PRICE} step={1}
+            value={productEdit.sellPrice} onChange={event => setProductEdit({ ...productEdit, sellPrice: event.target.value })}
+            disabled={savingProductEdit} required />
+          <Input label="Satuan" placeholder="pcs / botol / ml" maxLength={30}
+            value={productEdit.unit} onChange={event => setProductEdit({ ...productEdit, unit: event.target.value })}
+            disabled={savingProductEdit} required />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setEditingProduct(null)} disabled={savingProductEdit}>Batal</Button>
+            <Button type="submit" isLoading={savingProductEdit}>Simpan</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        isOpen={!!deleteProduct}
+        onClose={() => { if (!deleting) setDeleteProduct(null); }}
+        onConfirm={handleDeleteProduct}
+        title="Hapus produk?"
+        message={`“${deleteProduct?.name ?? ''}” akan dihapus dari daftar stok. Produk yang sudah dipakai akan dinonaktifkan agar riwayatnya tetap tersedia.`}
+        variant="danger"
+        isLoading={deleting}
+      />
+
+      {/* Product Create Modal */}
       <Modal
         isOpen={isProductModalOpen}
         onClose={() => setIsProductModalOpen(false)}
-        title={editingProdId ? 'Ubah Data Produk' : 'Tambah Produk Inventori Baru'}
+        title="Tambah Produk Inventori Baru"
         size="md"
       >
         <form onSubmit={handleSaveProduct} className="space-y-4">

@@ -158,6 +158,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           service_id: it.service_id,
           product_id: it.product_id,
           qty: it.qty,
+          stock_usage: it.stock_usage?.map(({ product_id, quantity }) => ({ product_id, quantity })),
           staff: (it.staff_assignments || []).map(s => ({
             employee_id: s.employee_id,
             role_type: s.role_type,

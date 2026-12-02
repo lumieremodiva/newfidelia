@@ -27,7 +27,8 @@ import {
   DollarSign,
   Calculator,
   CreditCard,
-  Receipt
+  Receipt,
+  Wallet
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -50,7 +51,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
     'category:view',
     'product:view',
     'unit:view',
-    'inventory:view',
     'discount:view',
     'charge:view',
     'payroll:view',
@@ -225,6 +225,26 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
           </NavLink>
         )}
 
+        {(!isEmployee && hasPermission('cash:manage')) && (
+          <NavLink
+            to="/pengeluaran"
+            title={collapsed ? 'Pengeluaran' : undefined}
+            className={({ isActive }) =>
+              clsx(
+                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',
+                isActive
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/80'
+              )
+            }
+          >
+            <div className="shrink-0 transition-transform group-hover:scale-110">
+              <Wallet className="w-5 h-5" />
+            </div>
+            {!collapsed && <span className="truncate">Pengeluaran</span>}
+          </NavLink>
+        )}
+
         {/* Absensi Kamera */}
         <NavLink
           to="/attendance"
@@ -286,6 +306,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
               <Calendar className="w-5 h-5" />
             </div>
             {!collapsed && <span className="truncate">Booking & Jadwal</span>}
+          </NavLink>
+        )}
+
+        {/* Stok Barang */}
+        {!isEmployee && hasPermission('inventory:view') && (
+          <NavLink
+            to="/inventory"
+            title={collapsed ? 'Stok Barang' : undefined}
+            className={({ isActive }) =>
+              clsx(
+                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',
+                isActive
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/80'
+              )
+            }
+          >
+            <div className="shrink-0 transition-transform group-hover:scale-110">
+              <Package className="w-5 h-5" />
+            </div>
+            {!collapsed && <span className="truncate">Stok Barang</span>}
           </NavLink>
         )}
 
@@ -409,26 +450,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
               </div>
             )}
           </div>
-        )}
-
-        {/* Inventori & Stok */}
-        {showMasterData && hasPermission('inventory:view') && (
-          <NavLink
-            to="/inventory"
-            className={({ isActive }) =>
-              clsx(
-                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group',
-                isActive
-                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/80'
-              )
-            }
-          >
-            <div className="shrink-0 transition-transform group-hover:scale-110">
-              <Package className="w-5 h-5" />
-            </div>
-            {!collapsed && <span className="truncate">Mutasi & Opname</span>}
-          </NavLink>
         )}
 
         {/* DROPDOWN: Charge & Diskon */}

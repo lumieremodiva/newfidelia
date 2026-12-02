@@ -30,7 +30,7 @@ type ProductRepository interface {
 	FindLowStock() ([]models.Product, error)
 
 	// Inventory & Movements
-	DeductStock(tx *gorm.DB, productID uuid.UUID, qty float64, movementType string, refID *uuid.UUID, notes string, userID *uuid.UUID) error
+	DeductStock(tx *gorm.DB, productID uuid.UUID, qty float64, movementType string, refID *uuid.UUID, notes string, userID, transactionItemID *uuid.UUID) error
 	AddStock(tx *gorm.DB, productID uuid.UUID, qty float64, movementType string, cost float64, refID *uuid.UUID, notes string, userID *uuid.UUID) error
 	AdjustStock(tx *gorm.DB, productID uuid.UUID, actualQty float64, notes string, userID *uuid.UUID) error
 	GetStockMovements(productID *uuid.UUID, movementType string, limit int) ([]models.StockMovement, error)
@@ -113,7 +113,7 @@ func (r *productRepository) FindLowStock() ([]models.Product, error) {
 }
 
 // DeductStock atomically locks the product row with SELECT ... FOR UPDATE, verifies stock, updates product stock, and creates movement record.
-func (r *productRepository) DeductStock(tx *gorm.DB, productID uuid.UUID, qty float64, movementType string, refID *uuid.UUID, notes string, userID *uuid.UUID) error {
+func (r *productRepository) DeductStock(tx *gorm.DB, productID uuid.UUID, qty float64, movementType string, refID *uuid.UUID, notes string, userID, transactionItemID *uuid.UUID) error {
 	if qty <= 0 {
 		return nil
 	}
@@ -138,14 +138,15 @@ func (r *productRepository) DeductStock(tx *gorm.DB, productID uuid.UUID, qty fl
 	}
 
 	movement := models.StockMovement{
-		ProductID:      productID,
-		MovementType:   movementType,
-		ReferenceID:    refID,
-		Quantity:       -qty,
-		CostAtTime:     product.CostPrice,
-		RemainingStock: newStock,
-		Notes:          notes,
-		CreatedBy:      userID,
+		ProductID:         productID,
+		MovementType:      movementType,
+		ReferenceID:       refID,
+		TransactionItemID: transactionItemID,
+		Quantity:          -qty,
+		CostAtTime:        product.CostPrice,
+		RemainingStock:    newStock,
+		Notes:             notes,
+		CreatedBy:         userID,
 	}
 
 	return db.Create(&movement).Error

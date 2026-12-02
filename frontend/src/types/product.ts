@@ -1,5 +1,5 @@
 export type ProductCategory = 'RETAIL' | 'BACKBAR';
-export type MovementType = 'PURCHASE_IN' | 'SERVICE_USAGE_OUT' | 'RETAIL_SALE_OUT' | 'ADJUSTMENT' | 'RETURN';
+export type MovementType = 'PURCHASE_IN' | 'SERVICE_USAGE_OUT' | 'MANUAL_SERVICE_USAGE_OUT' | 'RETAIL_SALE_OUT' | 'ADJUSTMENT' | 'RETURN';
 
 export interface Product {
   id: string;

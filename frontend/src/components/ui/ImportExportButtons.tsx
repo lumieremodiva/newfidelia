@@ -81,6 +81,7 @@ export const ImportExportButtons: React.FC<ImportExportButtonsProps> = ({
       const errResult: ImportResult | undefined = err?.result;
       if (errResult) {
         setResult(errResult);
+        if (errResult.created + errResult.updated > 0) await onImported?.();
       } else {
         setFailure(err?.message || 'Import gagal.');
         toast.error('Import Gagal', err?.message || 'Periksa kembali file Anda.');
@@ -96,6 +97,7 @@ export const ImportExportButtons: React.FC<ImportExportButtonsProps> = ({
   };
 
   const errorRows = result?.errors || [];
+  const savedRows = (result?.created ?? 0) + (result?.updated ?? 0);
 
   return (
     <div className={`flex items-center gap-2 shrink-0 ${className}`}>
@@ -137,7 +139,7 @@ export const ImportExportButtons: React.FC<ImportExportButtonsProps> = ({
       <Modal
         isOpen={result !== null || failure !== null}
         onClose={closeResult}
-        title={errorRows.length > 0 || failure ? 'Import Dibatalkan' : 'Import Selesai'}
+        title={errorRows.length > 0 || failure ? (savedRows > 0 ? 'Import Terhenti' : 'Import Dibatalkan') : 'Import Selesai'}
         size="md"
         footer={<Button variant="primary" onClick={closeResult}>Tutup</Button>}
       >
@@ -176,7 +178,9 @@ export const ImportExportButtons: React.FC<ImportExportButtonsProps> = ({
             ) : (
               <>
                 <p className="text-xs text-slate-600">
-                  Tidak ada data yang disimpan. Perbaiki baris berikut lalu unggah ulang:
+                  {savedRows > 0
+                    ? `${savedRows} baris sudah disimpan. Periksa hasilnya sebelum mengunggah ulang.`
+                    : 'Tidak ada baris yang selesai diimpor. Perbaiki baris berikut lalu unggah ulang.'}
                 </p>
                 <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
                   {errorRows.map((err, index) => (

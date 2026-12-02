@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { posService } from '../../services/posService';
-import { Transaction } from '../../types';
+import { Transaction, TransactionStockUsage } from '../../types';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -45,6 +45,21 @@ const formatDateTime = (value?: string): string => {
 };
 
 const formatRupiah = (value?: number): string => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
+
+function StockUsageList({ items, label = 'Stok keluar' }: { items: TransactionStockUsage[]; label?: string }) {
+  return (
+    <div className="mt-1 text-[11px] text-slate-600">
+      <p className="font-semibold">{label}</p>
+      <ul className="space-y-0.5">
+        {items.map(item => (
+          <li key={item.id}>
+            {item.name} · {item.quantity.toLocaleString('id-ID', { maximumFractionDigits: 2 })}{item.unit ? ` ${item.unit}` : ''}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** Nama terapis/stylist yang mengerjakan transaksi ini (unik). */
 const therapistNamesOf = (transaction: Transaction): string[] => {
@@ -106,12 +121,12 @@ export const TransactionDetailPage: React.FC = () => {
     if (!transaction) return;
     setIsSaving(true);
     try {
-      const updated = await posService.updateTransaction(transaction.id, {
+      await posService.updateTransaction(transaction.id, {
         customer_name: editForm.customer_name.trim(),
         customer_phone: editForm.customer_phone.trim(),
         notes: editForm.notes.trim(),
       });
-      setTransaction(updated);
+      await loadTransaction();
       setIsEditOpen(false);
       toast.success('Transaksi Diperbarui', 'Perubahan berhasil disimpan.');
     } catch (err: any) {
@@ -273,6 +288,7 @@ export const TransactionDetailPage: React.FC = () => {
                                   .join(', ')}
                               </p>
                             )}
+                            {!!item.stock_usage?.length && <StockUsageList items={item.stock_usage} />}
                             {item.discount_amount > 0 && (
                               <p className="text-[10px] text-rose-600">
                                 diskon {formatRupiah(item.discount_amount)}
@@ -291,6 +307,11 @@ export const TransactionDetailPage: React.FC = () => {
                 )}
               </TableBody>
             </Table>
+            {!!transaction.unassigned_stock_usage?.length && (
+              <div className="border-t border-slate-100 px-4 py-3">
+                <StockUsageList label="Stok keluar tercatat pada transaksi" items={transaction.unassigned_stock_usage} />
+              </div>
+            )}
           </CardContent>
         </Card>
 

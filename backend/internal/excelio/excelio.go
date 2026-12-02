@@ -10,6 +10,7 @@ package excelio
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -218,6 +219,30 @@ func Parse(data []byte) (*Document, error) {
 // ParseMoney accepts the formats a human types in Excel for rupiah amounts and rounds the result
 // to whole rupiah (the application's monetary policy).
 func ParseMoney(value string) (float64, error) {
+	number, err := parseNumber(value)
+	if err != nil {
+		return 0, err
+	}
+	return roundRupiah(number), nil
+}
+
+// ParseStockQuantity reads a nonnegative quantity with the precision supported by inventory.
+func ParseStockQuantity(value string) (float64, error) {
+	number, err := parseNumber(value)
+	if err != nil {
+		return 0, err
+	}
+	if number < 0 || number > 9999999999999.99 {
+		return 0, fmt.Errorf("jumlah stok di luar rentang yang diizinkan")
+	}
+	rounded := math.Round(number*100) / 100
+	if rounded != number {
+		return 0, fmt.Errorf("jumlah stok maksimal 2 desimal")
+	}
+	return rounded, nil
+}
+
+func parseNumber(value string) (float64, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return 0, nil
@@ -252,13 +277,13 @@ func ParseMoney(value string) (float64, error) {
 	cleaned = normaliseNumberSeparators(cleaned)
 
 	parsed, err := strconv.ParseFloat(cleaned, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
 		return 0, fmt.Errorf("angka tidak valid: %q", value)
 	}
 	if negative {
 		parsed = -parsed
 	}
-	return roundRupiah(parsed), nil
+	return parsed, nil
 }
 
 var (

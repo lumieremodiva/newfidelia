@@ -11,6 +11,7 @@ import POSCashierPage from './pages/pos/POSCashierPage';
 import TransactionHistoryPage from './pages/pos/TransactionHistoryPage';
 import TransactionDetailPage from './pages/pos/TransactionDetailPage';
 import ClosingShiftPage from './pages/pos/ClosingShiftPage';
+import ExpensesPage from './pages/expenses/ExpensesPage';
 import AttendancePage from './pages/attendance/AttendancePage';
 import StylistPortalPage from './pages/stylist/StylistPortalPage';
 import ServicesPage from './pages/services/ServicesPage';
@@ -99,6 +100,15 @@ export const App: React.FC = () => {
                   requiredPermission={['pos:history', 'pos:view', 'pos:access', 'report:view']}
                 >
                   <ClosingShiftPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/pengeluaran"
+              element={
+                <ProtectedRoute requiredPermission="cash:manage">
+                  <ExpensesPage />
                 </ProtectedRoute>
               }
             />

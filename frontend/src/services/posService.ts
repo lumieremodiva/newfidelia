@@ -192,6 +192,7 @@ export const posService = {
         service_id: item.service_id,
         product_id: item.product_id,
         qty: item.qty,
+        stock_usage: item.stock_usage?.map(({ product_id, quantity }) => ({ product_id, quantity })),
         staff: (item.staff_assignments || []).map(s => ({
           employee_id: s.employee_id,
           role_type: s.role_type,
