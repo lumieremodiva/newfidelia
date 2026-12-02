@@ -31,10 +31,11 @@ const MAX_PRICE = 9_999_999_999_999;
 
 export const InventoryPage: React.FC = () => {
   const toast = useToast();
-  const { hasAnyPermission } = useAuth();
+  const { hasAnyPermission, isCashier } = useAuth();
   const canImportProducts = hasAnyPermission(['product:create', 'product:update', 'product:manage', 'inventory:manage']);
   const canCreateProduct = hasAnyPermission(['product:create', 'product:manage']);
   const canEditProduct = hasAnyPermission(['product:update', 'product:manage']);
+  const showCost = !isCashier || canEditProduct;
   const canDeleteProduct = hasAnyPermission(['product:delete', 'product:manage']);
   const canAdjustStock = hasAnyPermission(['inventory:update', 'inventory:manage']);
   const [activeTab, setActiveTab] = useState<string>('RETAIL');
@@ -110,7 +111,7 @@ export const InventoryPage: React.FC = () => {
         name,
         category,
         unit,
-        cost_price: costPrice,
+        cost_price: showCost ? costPrice : 0,
         sell_price: sellPrice,
         stock_qty: stockQty,
         min_stock_alert: minAlert,
@@ -274,7 +275,7 @@ export const InventoryPage: React.FC = () => {
                 <TableHead>SKU</TableHead>
                 <TableHead>Nama Produk</TableHead>
                 <TableHead>Satuan</TableHead>
-                <TableHead>Harga Beli (HPP)</TableHead>
+                {showCost && <TableHead>Harga Beli (HPP)</TableHead>}
                 {activeTab === 'RETAIL' && <TableHead>Harga Jual</TableHead>}
                 <TableHead>Sisa Stok</TableHead>
                 <TableHead>Status Stok</TableHead>
@@ -287,9 +288,11 @@ export const InventoryPage: React.FC = () => {
                   <TableCell className="font-mono text-xs font-bold text-slate-700">{prod.sku || '—'}</TableCell>
                   <TableCell className="font-bold text-xs text-slate-900">{prod.name}</TableCell>
                   <TableCell className="font-mono text-xs">{prod.unit}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    Rp {prod.cost_price.toLocaleString('id-ID')}
-                  </TableCell>
+                  {showCost && (
+                    <TableCell className="font-mono text-xs">
+                      Rp {prod.cost_price.toLocaleString('id-ID')}
+                    </TableCell>
+                  )}
                   {activeTab === 'RETAIL' && (
                     <TableCell className="font-mono font-bold text-xs text-slate-900">
                       Rp {prod.sell_price.toLocaleString('id-ID')}
@@ -479,13 +482,15 @@ export const InventoryPage: React.FC = () => {
               onChange={(e) => setUnit(e.target.value)}
               required
             />
-            <Input
-              label="Harga Beli (HPP) *"
-              type="number"
-              value={costPrice}
-              onChange={(e) => setCostPrice(Number(e.target.value))}
-              required
-            />
+            {showCost && (
+              <Input
+                label="Harga Beli (HPP) *"
+                type="number"
+                value={costPrice}
+                onChange={(e) => setCostPrice(Number(e.target.value))}
+                required
+              />
+            )}
             {category === 'RETAIL' && (
               <Input
                 label="Harga Jual Kasir *"

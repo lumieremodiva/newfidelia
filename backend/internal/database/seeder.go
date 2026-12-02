@@ -237,8 +237,8 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 				"cash:manage",
 				// Metode Pembayaran (READ Only untuk kasir)
 				"payment_method:view",
-				// Inventori & Mutasi (READ Only)
-				"inventory:view", "product:view",
+				// Kasir melihat mutasi stok serta dapat menambah dan mengimpor produk.
+				"inventory:view", "product:view", "product:create",
 				// Pelanggan & CRM (READ Only)
 				"customer:view", "membership:view",
 				// Diskon & Promosi (READ Only)

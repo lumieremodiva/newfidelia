@@ -540,6 +540,8 @@ func (h *ExcelHandler) ImportServices(c *gin.Context) {
 // PRODUK
 // ============================================================================
 
+const productCostColumn = 5
+
 func productColumns() []excelio.Column {
 	return []excelio.Column{
 		{Key: "sku", Header: "SKU", Width: 18, Note: "OPSIONAL. Kosongkan agar dibuat otomatis (PRD-xxxx). Bila diisi, SKU dipakai sebagai kunci pembaruan; bila kosong, pembaruan dicocokkan berdasarkan Nama Produk."},
@@ -567,13 +569,18 @@ func (h *ExcelHandler) ExportProducts(c *gin.Context) {
 		catName[cat.ID] = cat.Name
 	}
 
+	showCost := canAccessProductCost(c)
+	columns := productColumns()
+	if !showCost {
+		columns = append(columns[:productCostColumn], columns[productCostColumn+1:]...)
+	}
 	rows := make([][]string, 0, len(list))
 	for _, prod := range list {
 		category := ""
 		if prod.CategoryID != nil {
 			category = catName[*prod.CategoryID]
 		}
-		rows = append(rows, []string{
+		row := []string{
 			prod.SKU,
 			prod.Name,
 			prod.Category,
@@ -584,11 +591,15 @@ func (h *ExcelHandler) ExportProducts(c *gin.Context) {
 			fmt.Sprintf("%.2f", prod.StockQty),
 			fmt.Sprintf("%.2f", prod.MinStockAlert),
 			boolToYaTidak(prod.IsActive),
-		})
+		}
+		if !showCost {
+			row = append(row[:productCostColumn], row[productCostColumn+1:]...)
+		}
+		rows = append(rows, row)
 	}
 	writeWorkbook(c, "Produk", excelio.Sheet{
 		Name:    "Produk",
-		Columns: productColumns(),
+		Columns: columns,
 		Rows:    rows,
 		Notes:   []string{"Sheet ini dipakai untuk import/export katalog Produk & bahan baku."},
 	})
@@ -606,6 +617,7 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 	}
 
 	userID, _ := middleware.GetAuthUserID(c)
+	showCost := canAccessProductCost(c)
 
 	existing, err := h.prodService.GetAllProducts("", false)
 	if err != nil {
@@ -639,6 +651,7 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 		categoryID *uuid.UUID
 		unit       string
 		cost       float64
+		isCostSet  bool
 		price      float64
 		stock      float64
 		isStockSet bool
@@ -689,14 +702,15 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 			result.addError(row.Number, "Harga Jual *", "harga tidak boleh negatif")
 			continue
 		}
-		cost, err := excelio.ParseMoney(row.Get("Harga Beli"))
-		if err != nil {
-			result.addError(row.Number, "Harga Beli", err.Error())
-			continue
-		}
-		if cost < 0 {
-			result.addError(row.Number, "Harga Beli", "harga beli tidak boleh negatif")
-			continue
+		cost := 0.0
+		rawCost := row.Get("Harga Beli")
+		isCostSet := showCost && rawCost != ""
+		if isCostSet {
+			cost, err = excelio.ParseMoney(rawCost)
+			if err != nil || cost < 0 {
+				result.addError(row.Number, "Harga Beli", "harga beli harus berupa nominal yang tidak negatif")
+				continue
+			}
 		}
 
 		stockRaw := row.Get("Stok")
@@ -727,7 +741,7 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 
 		p := plan{
 			row: row.Number, sku: sku, name: name, prodType: prodType, unit: unit,
-			cost: cost, price: price, stock: stock, isStockSet: isStockSet,
+			cost: cost, isCostSet: isCostSet, price: price, stock: stock, isStockSet: isStockSet,
 			minStock: minStock, active: active,
 		}
 		if catName := row.Get("Kategori"); catName != "" {
@@ -787,7 +801,6 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 			Name:          &p.name,
 			Category:      &p.prodType,
 			Unit:          &p.unit,
-			CostPrice:     &p.cost,
 			SellPrice:     &p.price,
 			MinStockAlert: &p.minStock,
 			IsActive:      &p.active,
@@ -798,6 +811,9 @@ func (h *ExcelHandler) ImportProducts(c *gin.Context) {
 		}
 		if p.categoryID != nil {
 			input.CategoryID = p.categoryID
+		}
+		if p.isCostSet {
+			input.CostPrice = &p.cost
 		}
 		if p.isStockSet {
 			input.StockQty = &p.stock

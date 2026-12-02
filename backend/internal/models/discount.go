@@ -17,8 +17,8 @@ type DiscountRule struct {
 	MaxDiscountAmount *float64       `gorm:"type:numeric(15,2)" json:"max_discount_amount,omitempty"` // Cap for percentage discount
 	StartDate         string         `gorm:"type:date;not null" json:"start_date"`                    // YYYY-MM-DD
 	EndDate           string         `gorm:"type:date;not null" json:"end_date"`                      // YYYY-MM-DD
-	StartTime         *string        `gorm:"type:time" json:"start_time,omitempty"`                   // HH:MM:SS
-	EndTime           *string        `gorm:"type:time" json:"end_time,omitempty"`                     // HH:MM:SS
+	StartTime         *string        `gorm:"type:time without time zone" json:"start_time,omitempty"`                   // HH:MM:SS
+	EndTime           *string        `gorm:"type:time without time zone" json:"end_time,omitempty"`                     // HH:MM:SS
 	ApplicableDays    string         `gorm:"type:varchar(50)" json:"applicable_days"`                 // '1,2,3,4,5' (1=Monday... 7=Sunday)
 	IsActive          bool           `gorm:"default:true" json:"is_active"`
 	CreatedAt         time.Time      `json:"created_at"`

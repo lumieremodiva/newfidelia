@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,6 +35,20 @@ type StockOpnameRequest struct {
 	Notes     string    `json:"notes"`
 }
 
+func canAccessProductCost(c *gin.Context) bool {
+	roles, _ := c.Get(middleware.CtxRolesKey)
+	roleSlugs, _ := roles.([]string)
+	return !slices.Contains(roleSlugs, "cashier") || middleware.HasAnyPermission(c, "product:update", "product:manage")
+}
+
+func hideProductCosts(c *gin.Context, products []models.Product) {
+	if !canAccessProductCost(c) {
+		for i := range products {
+			products[i].CostPrice = 0
+		}
+	}
+}
+
 func (h *ProductHandler) GetAllProducts(c *gin.Context) {
 	category := c.Query("category") // 'RETAIL', 'BACKBAR'
 	activeOnly := c.Query("active_only") != "false"
@@ -42,6 +57,7 @@ func (h *ProductHandler) GetAllProducts(c *gin.Context) {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return
 	}
+	hideProductCosts(c, list)
 	SuccessResponse(c, list)
 }
 
@@ -51,6 +67,7 @@ func (h *ProductHandler) GetLowStock(c *gin.Context) {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return
 	}
+	hideProductCosts(c, list)
 	SuccessResponse(c, list)
 }
 
@@ -64,6 +81,9 @@ func (h *ProductHandler) GetProductByID(c *gin.Context) {
 	if err != nil {
 		ErrorResponse(c, http.StatusNotFound, "Product not found")
 		return
+	}
+	if !canAccessProductCost(c) {
+		p.CostPrice = 0
 	}
 	SuccessResponse(c, p)
 }
@@ -90,6 +110,9 @@ func (h *ProductHandler) CreateProduct(c *gin.Context) {
 		return
 	}
 
+	if !canAccessProductCost(c) {
+		req.CostPrice = 0
+	}
 	p := models.Product{
 		SKU:           strings.TrimSpace(req.SKU),
 		Name:          strings.TrimSpace(req.Name),
@@ -202,6 +225,14 @@ func (h *ProductHandler) GetMovements(c *gin.Context) {
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if !canAccessProductCost(c) {
+		for i := range list {
+			list[i].CostAtTime = 0
+			if list[i].Product != nil {
+				list[i].Product.CostPrice = 0
+			}
+		}
 	}
 	SuccessResponse(c, list)
 }

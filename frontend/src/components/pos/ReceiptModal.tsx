@@ -126,10 +126,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               FIDELIA SALON & SPA
             </h3>
             <p className="text-[10px] text-slate-500 font-sans">
-              Jl. Boulevard Raya Blok A4 No. 12, Jakarta
+              Ruko Sinpasa Blok A-31 Bekasi
             </p>
             <p className="text-[10px] text-slate-500 font-sans">
-              Telp: 021-5588-9900 • WA: 0812-3456-7890
+              Telp: (021) 29572232 • WA: 0851-7672-5707
             </p>
           </div>
 

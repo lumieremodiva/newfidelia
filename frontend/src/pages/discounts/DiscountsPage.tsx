@@ -21,7 +21,8 @@ import {
   Sparkles,
   CheckCircle,
   Tag,
-  Users
+  Users,
+  Search
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -52,6 +53,8 @@ export const DiscountsPage: React.FC = () => {
   const [maxDiscount, setMaxDiscount] = useState<number | undefined>(50000);
   const [startDate, setStartDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [endDate, setEndDate] = useState<string>('2026-12-31');
+  const [allDay, setAllDay] = useState(true);
+  const [itemSearch, setItemSearch] = useState('');
   const [startTime, setStartTime] = useState<string>('11:00');
   const [endTime, setEndTime] = useState<string>('15:00');
   const [selectedDays, setSelectedDays] = useState<string[]>(['1', '2', '3', '4']); // Mon-Thu
@@ -97,10 +100,12 @@ export const DiscountsPage: React.FC = () => {
     setMaxDiscount(50000);
     setStartDate(new Date().toISOString().slice(0, 10));
     setEndDate('2026-12-31');
+    setAllDay(true);
+    setItemSearch('');
     setStartTime('11:00');
     setEndTime('15:00');
     setSelectedDays(['1', '2', '3', '4']);
-    setSelectedItemIds(services[0] ? [services[0].id] : []);
+    setSelectedItemIds([]);
     setSelectedTierIds(tiers.map((t) => t.id));
     setIsModalOpen(true);
   };
@@ -115,6 +120,8 @@ export const DiscountsPage: React.FC = () => {
     setMaxDiscount(disc.max_discount_amount || 50000);
     setStartDate(disc.start_date || new Date().toISOString().slice(0, 10));
     setEndDate(disc.end_date || '2026-12-31');
+    setAllDay(!disc.start_time || !disc.end_time);
+    setItemSearch('');
     setStartTime(disc.start_time?.slice(0, 5) || '11:00');
     setEndTime(disc.end_time?.slice(0, 5) || '15:00');
     setSelectedDays(disc.applicable_days ? disc.applicable_days.split(',') : ['1', '2', '3', '4', '5', '6', '7']);
@@ -153,18 +160,17 @@ export const DiscountsPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const targetItems =
-        scope === 'SPECIFIC_ITEMS'
-          ? selectedItemIds.map((id) => {
-              const srv = services.find((s) => s.id === id);
-              const prod = products.find((p) => p.id === id);
-              return {
-                item_type: srv ? ('SERVICE' as const) : ('PRODUCT' as const),
-                item_id: id,
-                item_name: srv?.name || prod?.name || 'Item',
-              };
-            })
-          : [];
+      const targetItems = scope === 'SPECIFIC_ITEMS'
+        ? selectedItemIds.map(id => {
+            const item = catalogItems.find(candidate => candidate.id === id);
+            const previous = discounts.find(discount => discount.id === editingId)?.target_items?.find(target => target.item_id === id);
+            return {
+              item_type: item?.type ?? previous?.item_type ?? 'PRODUCT',
+              item_id: id,
+              item_name: item?.name ?? previous?.item_name ?? 'Item',
+            };
+          })
+        : [];
 
       const payload: Omit<DiscountRule, 'id' | 'created_at'> = {
         name,
@@ -175,8 +181,8 @@ export const DiscountsPage: React.FC = () => {
         max_discount_amount: discountType === 'PERCENT' ? maxDiscount : null,
         start_date: startDate,
         end_date: endDate,
-        start_time: startTime ? `${startTime}:00` : null,
-        end_time: endTime ? `${endTime}:00` : null,
+        start_time: allDay ? null : `${startTime}:00`,
+        end_time: allDay ? null : `${endTime}:00`,
         applicable_days: selectedDays.join(','),
         is_active: true,
         target_items: targetItems,
@@ -205,6 +211,14 @@ export const DiscountsPage: React.FC = () => {
     e.preventDefault();
     if (!name.trim()) {
       toast.error('Data Belum Lengkap', 'Nama promo wajib diisi.');
+      return;
+    }
+    if (!allDay && (!startTime || !endTime || startTime >= endTime)) {
+      toast.error('Jam Berlaku Tidak Valid', 'Jam selesai harus setelah jam mulai.');
+      return;
+    }
+    if (scope === 'SPECIFIC_ITEMS' && selectedItemIds.length === 0) {
+      toast.error('Pilih minimal satu layanan atau produk.');
       return;
     }
     setIsSaveConfirmOpen(true);
@@ -243,6 +257,16 @@ export const DiscountsPage: React.FC = () => {
       setSelectedItemIds([...selectedItemIds, itemId]);
     }
   };
+
+  const catalogItems = [
+    ...services.map(service => ({ id: service.id, name: service.name, sku: '', type: 'SERVICE' as const, price: service.price })),
+    ...products.map(product => ({ id: product.id, name: product.name, sku: product.sku, type: 'PRODUCT' as const, price: product.sell_price })),
+  ];
+  const itemQuery = itemSearch.trim().toLocaleLowerCase('id-ID');
+  const matchingItems = catalogItems.filter(item =>
+    item.name.toLocaleLowerCase('id-ID').includes(itemQuery) ||
+    item.sku?.toLocaleLowerCase('id-ID').includes(itemQuery)
+  );
 
   const dayLabels = [
     { key: '1', label: 'Sen' },
@@ -325,7 +349,7 @@ export const DiscountsPage: React.FC = () => {
                   {formatDateDMY(disc.start_date)} - {formatDateDMY(disc.end_date)}
                 </TableCell>
                 <TableCell className="text-xs">
-                  {disc.start_time ? (
+                  {disc.start_time && disc.end_time ? (
                     <span className="font-semibold text-brand-700">
                       {disc.start_time.slice(0, 5)} - {disc.end_time?.slice(0, 5)}
                     </span>
@@ -452,20 +476,25 @@ export const DiscountsPage: React.FC = () => {
                   placeholder="Pilih rentang promo"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  label="Jam Mulai"
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                />
-                <Input
-                  label="Jam Selesai"
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                />
-              </div>
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-xs font-bold text-slate-700">Jam Berlaku (WIB)</legend>
+                <div className="flex flex-wrap gap-3 text-xs text-slate-700">
+                  <label className="flex items-center gap-1.5">
+                    <input type="radio" name="discount-hours" checked={allDay} onChange={() => setAllDay(true)} />
+                    All day
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input type="radio" name="discount-hours" checked={!allDay} onChange={() => setAllDay(false)} />
+                    Atur jam
+                  </label>
+                </div>
+                {!allDay && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input label="Jam Mulai" type="time" value={startTime} onChange={e => setStartTime(e.target.value)} required />
+                    <Input label="Jam Selesai" type="time" value={endTime} onChange={e => setEndTime(e.target.value)} required />
+                  </div>
+                )}
+              </fieldset>
             </div>
 
             {/* Applicable Days Selector */}
@@ -497,21 +526,23 @@ export const DiscountsPage: React.FC = () => {
           {scope === 'SPECIFIC_ITEMS' && (
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
               <h4 className="font-bold text-slate-800">Pilih Item Layanan / Produk Tertentu:</h4>
+              <Input
+                aria-label="Cari layanan atau produk"
+                placeholder="Cari nama layanan, produk, atau SKU"
+                value={itemSearch}
+                onChange={event => setItemSearch(event.target.value)}
+                leftIcon={<Search className="h-4 w-4" />}
+              />
+              <p className="text-xs text-slate-500">{selectedItemIds.length} item dipilih</p>
               <div className="max-h-40 overflow-y-auto space-y-1.5">
-                {services.map((s) => (
-                  <label
-                    key={s.id}
-                    className="flex items-center gap-2 text-xs text-slate-800 p-1.5 rounded hover:bg-slate-100 cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedItemIds.includes(s.id)}
-                      onChange={() => handleToggleItem(s.id)}
-                      className="rounded accent-brand-600"
-                    />
-                    <span>{s.name} (Layanan - Rp {s.price.toLocaleString('id-ID')})</span>
+                {matchingItems.map(item => (
+                  <label key={item.id} className="flex items-center gap-2 text-xs text-slate-800 p-1.5 rounded hover:bg-slate-100 cursor-pointer">
+                    <input type="checkbox" className="rounded accent-brand-600"
+                      checked={selectedItemIds.includes(item.id)} onChange={() => handleToggleItem(item.id)} />
+                    <span>{item.name} ({item.type === 'SERVICE' ? 'Layanan' : 'Produk'} · Rp {item.price.toLocaleString('id-ID')})</span>
                   </label>
                 ))}
+                {matchingItems.length === 0 && <p className="p-1.5 text-xs text-slate-500">Tidak ada layanan atau produk yang cocok.</p>}
               </div>
             </div>
           )}
