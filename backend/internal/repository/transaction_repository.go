@@ -1,9 +1,9 @@
 package repository
 
 import (
-	crand "crypto/rand"
 	"errors"
-	"fmt"
+	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/fidelia/pos-backend/internal/models"
@@ -11,6 +11,7 @@ import (
 	"github.com/fidelia/pos-backend/internal/timeutil"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ClosingSummary struct {
@@ -34,7 +35,6 @@ type TransactionRepository interface {
 	// MarkVoid flips a PAID sale to VOID and records who/why/when. The WHERE clause makes a
 	// concurrent double-void a no-op instead of a second stock restoration.
 	MarkVoid(tx *gorm.DB, id uuid.UUID, voidedBy uuid.UUID, reason string) error
-	GenerateInvoiceNo() (string, error)
 	GetShiftClosingSummary(cashierID *uuid.UUID, startDate, endDate string) (*ClosingSummary, error)
 }
 
@@ -55,7 +55,38 @@ func (r *transactionRepository) CreateTransaction(tx *gorm.DB, transaction *mode
 	if tx != nil {
 		db = tx
 	}
-	return db.Create(transaction).Error
+	if transaction.InvoiceNo != "" {
+		return db.Create(transaction).Error
+	}
+
+	prefix := "FIDELIA-" + timeutil.Now().Format("060102")
+	var occupied []string
+	if err := db.Unscoped().Model(&models.Transaction{}).
+		Where("invoice_no LIKE ?", prefix+"__").Pluck("invoice_no", &occupied).Error; err != nil {
+		return err
+	}
+
+	const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	for _, number := range rand.Perm(len(letters) * len(letters)) {
+		suffix := string([]byte{letters[number/len(letters)], letters[number%len(letters)]})
+		invoiceNo := prefix + suffix
+		if slices.Contains(occupied, invoiceNo) {
+			continue
+		}
+
+		candidate := *transaction
+		candidate.InvoiceNo = invoiceNo
+		// If another checkout wins this invoice number, PostgreSQL leaves the transaction usable.
+		result := db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "invoice_no"}}, DoNothing: true}).Create(&candidate)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected > 0 {
+			*transaction = candidate
+			return nil
+		}
+	}
+	return errors.New("semua 676 nomor invoice untuk tanggal ini sudah terpakai")
 }
 
 func (r *transactionRepository) FindByID(id uuid.UUID) (*models.Transaction, error) {
@@ -171,20 +202,6 @@ func (r *transactionRepository) MarkVoid(tx *gorm.DB, id uuid.UUID, voidedBy uui
 		return errors.New("transaction is not in a voidable state (it may already be voided)")
 	}
 	return nil
-}
-
-func (r *transactionRepository) GenerateInvoiceNo() (string, error) {
-	dateStr := timeutil.Now().Format("060102") // YYMMDD in business time
-	const charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	b := make([]byte, 4)
-	if _, err := crand.Read(b); err != nil {
-		return "", fmt.Errorf("failed to generate invoice suffix: %w", err)
-	}
-	suffix := make([]byte, 4)
-	for i := range b {
-		suffix[i] = charset[int(b[i])%len(charset)]
-	}
-	return fmt.Sprintf("FIDELIA-%s%s", dateStr, string(suffix)), nil
 }
 
 func (r *transactionRepository) GetShiftClosingSummary(cashierID *uuid.UUID, startDate, endDate string) (*ClosingSummary, error) {

@@ -38,3 +38,6 @@ coverage/
 
 # Backup database hasil reset-db.sh / reset-db.bat
 backups/
+
+# Arsip PostgreSQL lokal
+*.dump

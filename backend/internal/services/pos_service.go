@@ -415,11 +415,6 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 	// 8. Audit: flag requests whose previewed numbers disagree with the server calculation.
 	logPreviewMismatch(cashierUserID, req, subtotal, discountTotal, taxAmount, totalAmount)
 
-	invoiceNo, err := s.txRepo.GenerateInvoiceNo()
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate invoice number: %w", err)
-	}
-
 	// 9. ACID database transaction.
 	db := s.txRepo.GetDB()
 	var createdTransaction *models.Transaction
@@ -445,7 +440,6 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 		}
 
 		trans := &models.Transaction{
-			InvoiceNo:        invoiceNo,
 			UniqueCode:       generateTransactionUniqueCode(),
 			CustomerID:       req.CustomerID,
 			CustomerName:     custName,
@@ -469,31 +463,10 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 			Notes:            req.Notes,
 		}
 
-		// Invoice numbers are random, and the column is unique. A collision used to abort the
-		// whole checkout with "failed to create transaction header"; regenerate and retry
-		// instead. Retrying is safe because nothing else has been written by this transaction.
-		var createErr error
-		for attempt := 0; attempt < 5; attempt++ {
-			createErr = tx.Create(trans).Error
-			if createErr == nil {
-				break
-			}
-			if !isDuplicateInvoiceError(createErr) {
-				break
-			}
-			retryNo, genErr := s.txRepo.GenerateInvoiceNo()
-			if genErr != nil {
-				return fmt.Errorf("failed to generate invoice number: %w", genErr)
-			}
-			log.Printf("[POS] invoice number collision on %s, retrying with %s", trans.InvoiceNo, retryNo)
-			trans.InvoiceNo = retryNo
+		if err := s.txRepo.CreateTransaction(tx, trans); err != nil {
+			return fmt.Errorf("gagal menyimpan invoice: %w", err)
 		}
-		if createErr != nil {
-			return fmt.Errorf("failed to create transaction header: %w", createErr)
-		}
-		// Keep the enclosing invoiceNo in sync with the number that was actually stored (a retry
-		// may have replaced it) so the BOM/movement notes reference the real invoice.
-		invoiceNo = trans.InvoiceNo
+		invoiceNo := trans.InvoiceNo
 
 		earnedDate := time.Now().Format("2006-01-02")
 
@@ -882,16 +855,6 @@ func (s *posService) VoidTransaction(cashierUserID uuid.UUID, transactionID uuid
 
 		return nil
 	})
-}
-
-// isDuplicateInvoiceError reports whether the error is a PostgreSQL unique-violation (SQLSTATE
-// 23505), which is the only failure the checkout retries (invoice number collision).
-func isDuplicateInvoiceError(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := err.Error()
-	return strings.Contains(msg, "23505") && strings.Contains(strings.ToLower(msg), "invoice")
 }
 
 func (s *posService) GetTransactionByID(id uuid.UUID) (*models.Transaction, error) {

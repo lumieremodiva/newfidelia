@@ -22,7 +22,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
   if (!isOpen) return null;
 
-  const invoiceNo = transaction?.invoice_no || 'FIDELIA-260901XXXX';
+  const invoiceNo = transaction?.invoice_no || 'FIDELIA-260901XX';
   const customerName = transaction?.customer_name || (transaction as any)?.customer?.name || 'Pelanggan Umum';
   const customerPhone = transaction?.customer_phone || (transaction as any)?.customer?.phone || '';
   const cashierName = transaction?.cashier_name || (transaction as any)?.cashier?.employee?.name || (transaction as any)?.cashier?.name || 'Kasir Fidelia';

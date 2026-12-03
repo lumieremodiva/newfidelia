@@ -571,6 +571,16 @@ CREATE DATABASE "fidelia-pos";
 
 ---
 
+### Arsip Laporan 2014-2022
+
+Setelah PostgreSQL Docker berjalan, impor dump arsip dari direktori proyek:
+
+```bash
+bash scripts/import-transaction-archive.sh "fidelia 2014-2022.dump"
+```
+
+Admin dan Manager dapat membuka **Master Data → Laporan Omset → Laporan 2014-2022** di sidebar dan memfilter transaksi berdasarkan tahun, status, kode, atau nama pelanggan. Impor ulang memperbarui transaksi berdasarkan kode pada skema arsip. Simpan dump di luar Git karena berisi data pelanggan dan akun aplikasi lama.
+
 ## 📡 7. Daftar Endpoint REST API
 
 | Modul | Method | Endpoint | Deskripsi |

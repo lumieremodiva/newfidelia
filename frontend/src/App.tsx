@@ -11,6 +11,7 @@ import POSCashierPage from './pages/pos/POSCashierPage';
 import TransactionHistoryPage from './pages/pos/TransactionHistoryPage';
 import TransactionDetailPage from './pages/pos/TransactionDetailPage';
 import ClosingShiftPage from './pages/pos/ClosingShiftPage';
+import TransactionReportPage from './pages/reports/TransactionReportPage';
 import ExpensesPage from './pages/expenses/ExpensesPage';
 import AttendancePage from './pages/attendance/AttendancePage';
 import StylistPortalPage from './pages/stylist/StylistPortalPage';
@@ -87,7 +88,7 @@ export const App: React.FC = () => {
             <Route
               path="/pos/history/:id"
               element={
-                <ProtectedRoute requiredPermission={['pos:history', 'pos:view', 'pos:access']}>
+                <ProtectedRoute requiredPermission={['pos:history', 'pos:view', 'pos:access', 'report:view']}>
                   <TransactionDetailPage />
                 </ProtectedRoute>
               }
@@ -103,6 +104,34 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
+
+            <Route
+              path="/laporan/omset"
+              element={
+                <ProtectedRoute requiredPermission="report:view">
+                  <TransactionReportPage key="current" source="current" />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/laporan/2022-2026"
+              element={
+                <ProtectedRoute requiredPermission="report:view">
+                  <TransactionReportPage key="pending" source="pending" />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/laporan/2014-2022"
+              element={
+                <ProtectedRoute requiredPermission="report:view">
+                  <TransactionReportPage key="archive" source="archive" />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/laporan-2014-2022" element={<Navigate to="/laporan/2014-2022" replace />} />
 
             <Route
               path="/pengeluaran"

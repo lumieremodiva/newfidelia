@@ -28,7 +28,8 @@ import {
   Calculator,
   CreditCard,
   Receipt,
-  Wallet
+  Wallet,
+  FileText
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -38,6 +39,12 @@ interface SidebarProps {
   onLogoutClick?: () => void;
 }
 
+const turnoverLinks = [
+  { to: '/laporan/omset', label: 'Omset' },
+  { to: '/laporan/2022-2026', label: 'Laporan 2022-2026' },
+  { to: '/laporan/2014-2022', label: 'Laporan 2014-2022' },
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLogoutClick }) => {
   const { user, hasPermission, hasAnyPermission, isCashier, isStylist: isEmployee, logout } = useAuth();
 
@@ -46,6 +53,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
   // Pemisah "MASTER DATA" hanya tampil bila akun ini memang punya akses ke salah satu menu
   // master data di bawahnya, supaya tidak ada judul menggantung untuk akun staf biasa.
   const canSeeMasterData = showMasterData && hasAnyPermission([
+    'report:view',
     'service:view',
     'service:manage',
     'category:view',
@@ -63,6 +71,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
     'rbac:manage',
   ]);
   const location = useLocation();
+
+  const isTurnoverActive = turnoverLinks.some(link => link.to === location.pathname);
+  const [isTurnoverOpen, setIsTurnoverOpen] = useState(isTurnoverActive);
+  useEffect(() => {
+    if (isTurnoverActive) setIsTurnoverOpen(true);
+  }, [isTurnoverActive, location.pathname]);
 
   // Expand services dropdown automatically if on a /services subroute
   const isServicesActive = location.pathname.startsWith('/services') || location.pathname === '/products';
@@ -342,6 +356,54 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
               )}
               <span className={clsx('h-px bg-slate-700', collapsed ? 'flex-1' : 'w-8')} />
             </div>
+          </div>
+        )}
+
+        {showMasterData && hasPermission('report:view') && (
+          <div className="space-y-1">
+            <button
+              type="button"
+              aria-expanded={!collapsed && isTurnoverOpen}
+              aria-controls="turnover-menu"
+              aria-label="Laporan Omset"
+              title={collapsed ? 'Laporan Omset' : undefined}
+              onClick={() => {
+                if (collapsed) {
+                  setCollapsed(false);
+                  setIsTurnoverOpen(true);
+                } else {
+                  setIsTurnoverOpen(open => !open);
+                }
+              }}
+              className={clsx(
+                'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                isTurnoverActive && !isTurnoverOpen
+                  ? 'bg-brand-600/20 text-brand-300'
+                  : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-100'
+              )}
+            >
+              <span className="flex items-center gap-3">
+                <FileText className="h-5 w-5 shrink-0 text-brand-400" aria-hidden="true" />
+                {!collapsed && <span className="truncate">Laporan Omset</span>}
+              </span>
+              {!collapsed && <ChevronDown className={clsx('h-4 w-4 transition-transform', isTurnoverOpen && 'rotate-180')} aria-hidden="true" />}
+            </button>
+            {!collapsed && isTurnoverOpen && (
+              <div id="turnover-menu" className="my-1 ml-5 space-y-1 border-l-2 border-slate-800 pl-6 pr-1">
+                {turnoverLinks.map(link => (
+                  <NavLink
+                    key={link.to}
+                    to={link.to}
+                    className={({ isActive }) => clsx(
+                      'block rounded-lg px-3 py-2 text-xs font-medium transition-colors',
+                      isActive ? 'bg-brand-600 font-bold text-white' : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
+                    )}
+                  >
+                    {link.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

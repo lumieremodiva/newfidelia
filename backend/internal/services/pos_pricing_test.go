@@ -1,7 +1,6 @@
 package services
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/fidelia/pos-backend/internal/models"
@@ -125,21 +124,6 @@ func TestPaymentMethodLabelFromCategory(t *testing.T) {
 
 	if got := paymentMethodLabelFromCategory(nil); got != "" {
 		t.Errorf("nil method should map to an empty label, got %q", got)
-	}
-}
-
-func TestIsDuplicateInvoiceError(t *testing.T) {
-	if isDuplicateInvoiceError(nil) {
-		t.Error("nil error must not be a duplicate")
-	}
-	if !isDuplicateInvoiceError(errors.New(`ERROR: duplicate key value violates unique constraint "idx_transactions_invoice_no" (SQLSTATE 23505)`)) {
-		t.Error("a 23505 error on invoice_no should be retried")
-	}
-	if isDuplicateInvoiceError(errors.New("connection reset by peer")) {
-		t.Error("an unrelated error must not be retried")
-	}
-	if isDuplicateInvoiceError(errors.New(`duplicate key value violates unique constraint "idx_users_email" (SQLSTATE 23505)`)) {
-		t.Error("a unique violation on another column must not be retried")
 	}
 }
 

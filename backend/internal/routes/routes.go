@@ -96,6 +96,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	pmHandler := handlers.NewPaymentMethodHandler(pmService)
 	chargeHandler := handlers.NewAdditionalChargeHandler(chargeService)
 	cashHandler := handlers.NewCashHandler(db)
+	archiveHandler := handlers.NewTransactionArchiveHandler(db)
 	excelHandler := handlers.NewExcelHandler(catService, srvService, prodService, custService)
 
 	// API v1 Routes
@@ -119,6 +120,11 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		protected := api.Group("")
 		protected.Use(middleware.AuthMiddleware(userRepo, cfg))
 		{
+			archive := protected.Group("/transaction-archive", middleware.RequireAnyPermission("report:view"))
+			archive.GET("", archiveHandler.List)
+			archive.GET("/:code", archiveHandler.Detail)
+			protected.GET("/transaction-reports/current", middleware.RequireAnyPermission("report:view"), archiveHandler.Current)
+
 			cash := protected.Group("/cash", middleware.RequireAnyPermission("cash:manage"))
 			cash.GET("", cashHandler.Get)
 			cash.PUT("/entries/:id", cashHandler.Save)
@@ -300,10 +306,10 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 				pos.POST("/checkout", middleware.RequireAnyPermission("pos:checkout"), posHandler.Checkout)
 				pos.POST("/void/:id", middleware.RequireAnyPermission("pos:void"), posHandler.Void)
 				pos.GET("/transactions", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access"), posHandler.ListTransactions)
-				pos.GET("/transactions/:id", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access"), posHandler.GetByID)
+				pos.GET("/transactions/:id", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access", "report:view"), posHandler.GetByID)
 				pos.PUT("/transactions/:id", middleware.RequireAnyPermission("pos:void", "pos:manage"), posHandler.UpdateTransaction)
 				pos.GET("/receipt/:id", middleware.RequireAnyPermission("pos:view", "pos:access"), posHandler.GetReceipt)
-				pos.GET("/closing-summary", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access"), posHandler.GetClosingSummary)
+				pos.GET("/closing-summary", middleware.RequireAnyPermission("pos:history", "pos:view", "pos:access", "report:view"), posHandler.GetClosingSummary)
 			}
 
 			// 13. Appointments & Booking
