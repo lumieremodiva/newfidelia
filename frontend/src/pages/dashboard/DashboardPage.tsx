@@ -388,7 +388,7 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden">
+      <div className="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-5 text-white shadow-xl sm:rounded-3xl sm:p-8 lg:flex-row lg:items-center lg:gap-6">
         <div className="space-y-3 relative z-10 flex-1 min-w-0">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur-md rounded-xl text-slate-200 text-xs font-medium border border-white/15">
             <Clock className="w-3.5 h-3.5 text-brand-300 shrink-0" />
@@ -397,7 +397,7 @@ export const DashboardPage: React.FC = () => {
             <span className="font-mono font-bold text-white tracking-wide">{currentTime || '--:--:-- WIB'}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h1 className="break-words text-xl font-extrabold tracking-tight sm:text-3xl">
             {getJakartaGreeting()}, {user?.employee?.name || user?.username}!
           </h1>
           <p className="text-sm text-slate-300 italic leading-relaxed break-words pr-2">
@@ -410,14 +410,14 @@ export const DashboardPage: React.FC = () => {
 
         </div>
 
-        <div className="flex flex-row items-center gap-3 relative z-10 shrink-0 flex-nowrap">
+        <div className="relative z-10 flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
           {hasAnyPermission(['pos:view', 'pos:checkout', 'pos:access']) && (
             <Button
               variant="primary"
               size="lg"
               leftIcon={<Store className="w-5 h-5 shrink-0" />}
               onClick={() => navigate('/pos')}
-              className="font-bold shadow-lg shadow-brand-600/30 whitespace-nowrap"
+              className="w-full whitespace-nowrap font-bold shadow-lg shadow-brand-600/30 sm:w-auto"
             >
               Buka POS Kasir
             </Button>
@@ -429,7 +429,7 @@ export const DashboardPage: React.FC = () => {
               size="lg"
               leftIcon={<History className="w-5 h-5 text-brand-400 shrink-0" />}
               onClick={() => navigate('/pos/history')}
-              className="bg-white/10 text-white border-white/20 hover:bg-white/20 whitespace-nowrap"
+              className="w-full whitespace-nowrap border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
             >
               History Transaksi
             </Button>
@@ -441,7 +441,7 @@ export const DashboardPage: React.FC = () => {
               size="lg"
               leftIcon={<Sparkles className="w-5 h-5 shrink-0" />}
               onClick={() => navigate('/komisi-saya')}
-              className="font-bold shadow-lg shadow-brand-600/30 whitespace-nowrap"
+              className="w-full whitespace-nowrap font-bold shadow-lg shadow-brand-600/30 sm:w-auto"
             >
               Portal Staf & Komisi
             </Button>

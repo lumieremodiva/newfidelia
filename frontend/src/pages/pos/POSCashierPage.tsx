@@ -205,9 +205,9 @@ export const POSCashierPage: React.FC = () => {
   }
 
   return (
-    <div className="h-[calc(100vh-7rem)] flex flex-col gap-3">
+    <div className="flex min-h-0 flex-col gap-3 lg:h-[calc(100vh-7rem)]">
       {/* Top POS Action Toolbar */}
-      <div className="flex items-center justify-between px-2 shrink-0">
+      <div className="flex shrink-0 flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between sm:px-2">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">Kasir Transaksi Salon</h1>
           <p className="text-xs text-slate-500">
@@ -236,7 +236,7 @@ export const POSCashierPage: React.FC = () => {
       </div>
 
       {/* Multi-Order Concurrent Tabs Bar */}
-      <div className="flex items-center gap-2 px-2 overflow-x-auto pb-1 shrink-0 no-scrollbar">
+      <div className="no-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto px-1 pb-1 sm:px-2">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
           const tabItemsCount = tab.items.reduce((sum, it) => sum + it.qty, 0);
@@ -337,9 +337,9 @@ export const POSCashierPage: React.FC = () => {
       )}
 
       {/* Main Split Screen: Catalog on Left (60%), Cart on Right (40%) */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Product & Service Catalog (7 Columns) */}
-        <div className="lg:col-span-7 h-full min-h-0">
+        <div className="h-[62vh] min-h-[360px] min-w-0 lg:col-span-7 lg:h-full lg:min-h-0">
           <ProductCatalog
             services={services}
             products={products}
@@ -350,7 +350,7 @@ export const POSCashierPage: React.FC = () => {
         </div>
 
         {/* Right: Cart & Payment Summary (5 Columns) */}
-        <div className="lg:col-span-5 h-full min-h-0">
+        <div className="min-h-[460px] min-w-0 lg:col-span-5 lg:h-full lg:min-h-0">
           <CartPanel
             employees={employees}
             activeDiscounts={activeDiscounts}

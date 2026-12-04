@@ -6,10 +6,22 @@
   * {
     @apply border-slate-200;
   }
+
+  html {
+    @apply bg-slate-50;
+    min-height: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
   
   body {
     @apply bg-slate-50 text-slate-900 font-sans;
     -webkit-tap-highlight-color: transparent;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  #root {
+    min-height: 100dvh;
   }
 }
 
@@ -91,6 +103,21 @@
 /* Touch optimization for tablet kasir */
 button, input, select, textarea {
   touch-action: manipulation;
+}
+
+/* Prevent iOS Safari from zooming the page when a compact form field gets focus. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Native-feeling momentum scrolling for the horizontally scrollable data tables. */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 @keyframes indeterminate {

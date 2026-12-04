@@ -29,13 +29,16 @@ import {
   CreditCard,
   Receipt,
   Wallet,
-  FileText
+  FileText,
+  X
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
 interface SidebarProps {
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
   onLogoutClick?: () => void;
 }
 
@@ -45,7 +48,13 @@ const turnoverLinks = [
   { to: '/laporan/2014-2022', label: 'Laporan 2014-2022' },
 ];
 
-export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLogoutClick }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  collapsed,
+  setCollapsed,
+  mobileOpen = false,
+  onMobileClose,
+  onLogoutClick,
+}) => {
   const { user, hasPermission, hasAnyPermission, isCashier, isStylist: isEmployee, logout } = useAuth();
 
   const showMasterData = !isCashier && !isEmployee;
@@ -126,8 +135,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
   return (
     <aside
       className={clsx(
-        'h-screen bg-slate-900 text-slate-300 flex flex-col transition-all duration-300 z-30 shrink-0 select-none border-r border-slate-800',
-        collapsed ? 'w-20' : 'w-64'
+        'fixed inset-y-0 left-0 z-40 flex h-[100dvh] w-[86vw] max-w-[320px] select-none flex-col border-r border-slate-800 bg-slate-900 text-slate-300 transition-transform duration-300 lg:relative lg:inset-auto lg:z-30 lg:h-screen lg:max-w-none lg:translate-x-0 lg:shrink-0 lg:transition-none',
+        mobileOpen ? 'translate-x-0 shadow-2xl lg:shadow-none' : '-translate-x-full',
+        collapsed ? 'lg:w-20' : 'lg:w-64'
       )}
     >
       {/* Brand Header */}
@@ -150,11 +160,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, onLog
 
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="hidden rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white lg:block"
           title={collapsed ? 'Perluas Sidebar' : 'Ciutkan Sidebar'}
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
+        {onMobileClose && (
+          <button
+            type="button"
+            onClick={onMobileClose}
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white lg:hidden"
+            title="Tutup menu"
+            aria-label="Tutup menu navigasi"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
       {/* Navigation Items */}

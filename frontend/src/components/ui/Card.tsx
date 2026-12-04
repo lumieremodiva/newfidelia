@@ -14,7 +14,7 @@ export const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className
 );
 
 export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className, children, ...props }) => (
-  <div className={twMerge(clsx('px-6 py-4 border-b border-slate-100 flex items-center justify-between', className))} {...props}>
+  <div className={twMerge(clsx('flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4', className))} {...props}>
     {children}
   </div>
 );
@@ -32,13 +32,13 @@ export const CardDescription: React.FC<React.HTMLAttributes<HTMLParagraphElement
 );
 
 export const CardContent: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className, children, ...props }) => (
-  <div className={twMerge(clsx('p-6', className))} {...props}>
+  <div className={twMerge(clsx('p-4 sm:p-6', className))} {...props}>
     {children}
   </div>
 );
 
 export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className, children, ...props }) => (
-  <div className={twMerge(clsx('px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex items-center', className))} {...props}>
+  <div className={twMerge(clsx('flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-6 sm:py-3.5', className))} {...props}>
     {children}
   </div>
 );

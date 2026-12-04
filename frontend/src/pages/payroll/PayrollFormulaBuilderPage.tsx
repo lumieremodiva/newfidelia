@@ -423,7 +423,7 @@ export const PayrollFormulaBuilderPage: React.FC = () => {
 
       {/* Variable Dictionary Section */}
       <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-brand-400" />
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
@@ -435,14 +435,14 @@ export const PayrollFormulaBuilderPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {AVAILABLE_VARIABLES.map((v, i) => (
             <div
               key={i}
               className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-slate-700 transition-colors space-y-1"
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="font-mono text-xs font-bold text-brand-300 bg-brand-950/80 px-1.5 py-0.5 rounded border border-brand-800/50">
+              <div className="flex min-w-0 items-center justify-between gap-1">
+                <span className="min-w-0 truncate font-mono text-xs font-bold text-brand-300 bg-brand-950/80 px-1.5 py-0.5 rounded border border-brand-800/50">
                   {v.tag}
                 </span>
                 <span className="text-[10px] text-slate-400 uppercase font-semibold bg-slate-800/60 px-1.5 py-0.2 rounded">

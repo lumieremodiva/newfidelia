@@ -386,7 +386,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({
             leftIcon={<CreditCard className="w-5 h-5" />}
             className="flex-1 font-bold text-sm shadow-lg shadow-brand-600/30"
           >
-            Bayar (Single Payment)
+            Bayar<span className="hidden sm:inline"> (Single Payment)</span>
           </Button>
         </div>
       </div>

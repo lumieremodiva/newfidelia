@@ -322,13 +322,13 @@ export const ProductsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:rounded-3xl sm:p-6">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-100">
               <Package className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight sm:text-2xl">
               Produk Salon & Obat Rambut
             </h1>
           </div>
@@ -337,7 +337,7 @@ export const ProductsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <ImportExportButtons
             entity="products"
             canImport={hasAnyPermission(['product:create', 'product:update', 'product:delete', 'product:manage'])}
@@ -348,7 +348,7 @@ export const ProductsPage: React.FC = () => {
               variant="danger"
               leftIcon={<Trash2 className="w-4 h-4" />}
               onClick={() => setIsDeleteAllConfirmOpen(true)}
-              className="font-bold shadow-md shrink-0"
+              className="font-bold shadow-md"
             >
               Hapus Semua
             </Button>
@@ -358,7 +358,7 @@ export const ProductsPage: React.FC = () => {
               variant="primary"
               leftIcon={<Plus className="w-4 h-4" />}
               onClick={handleOpenCreateModal}
-              className="font-bold shadow-md shadow-brand-500/20 shrink-0"
+              className="font-bold shadow-md shadow-brand-500/20"
             >
               Tambah Produk / Obat Baru
             </Button>

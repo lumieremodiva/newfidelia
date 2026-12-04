@@ -56,7 +56,7 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto p-3 sm:p-6 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-2 sm:p-6">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity animate-in fade-in"
@@ -77,7 +77,7 @@ export const Modal: React.FC<ModalProps> = ({
       >
         {/* Header */}
         {(title || showCloseButton) && (
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0 rounded-t-2xl">
+          <div className="flex shrink-0 items-center justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-6 sm:py-4">
             <div className="min-w-0 pr-3">
               {title && <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">{title}</h3>}
               {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
@@ -98,7 +98,7 @@ export const Modal: React.FC<ModalProps> = ({
         <div
           className={twMerge(
             clsx(
-              'p-4 sm:p-6 flex-1',
+              'flex-1 p-3 sm:p-6',
               overflowVisible ? 'overflow-visible' : 'overflow-y-auto overscroll-contain'
             )
           )}
@@ -108,7 +108,7 @@ export const Modal: React.FC<ModalProps> = ({
 
         {/* Footer */}
         {footer && (
-          <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0 rounded-b-2xl">
+          <div className="flex shrink-0 flex-col-reverse items-stretch justify-end gap-2 rounded-b-2xl border-t border-slate-100 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:px-6 sm:py-3.5">
             {footer}
           </div>
         )}

@@ -511,7 +511,7 @@ export const ServicesPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <ImportExportButtons
             entity="services"
             canImport={hasAnyPermission(['service:create', 'service:update', 'service:delete', 'service:manage'])}

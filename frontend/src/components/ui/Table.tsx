@@ -3,8 +3,8 @@ import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 export const Table: React.FC<React.TableHTMLAttributes<HTMLTableElement>> = ({ className, children, ...props }) => (
-  <div className="w-full overflow-x-auto">
-    <table className={twMerge(clsx('w-full text-left text-sm text-slate-600', className))} {...props}>
+  <div className="w-full max-w-full overflow-x-auto overscroll-x-contain">
+    <table className={twMerge(clsx('min-w-full text-left text-sm text-slate-600', className))} {...props}>
       {children}
     </table>
   </div>

@@ -125,7 +125,8 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
             )}
           >
             <Scissors className="w-4 h-4" />
-            Layanan Salon ({services.length})
+            <span className="hidden sm:inline">Layanan Salon</span>
+            <span className="sm:hidden">Layanan</span> ({services.length})
           </button>
 
           <button
@@ -138,7 +139,8 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
             )}
           >
             <Package className="w-4 h-4" />
-            Produk Ritel ({retailProducts.length})
+            <span className="hidden sm:inline">Produk Ritel</span>
+            <span className="sm:hidden">Produk</span> ({retailProducts.length})
           </button>
         </div>
 
