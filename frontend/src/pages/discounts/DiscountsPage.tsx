@@ -106,7 +106,7 @@ export const DiscountsPage: React.FC = () => {
     setEndTime('15:00');
     setSelectedDays(['1', '2', '3', '4']);
     setSelectedItemIds([]);
-    setSelectedTierIds(tiers.map((t) => t.id));
+    setSelectedTierIds([]);
     setIsModalOpen(true);
   };
 
@@ -126,7 +126,7 @@ export const DiscountsPage: React.FC = () => {
     setEndTime(disc.end_time?.slice(0, 5) || '15:00');
     setSelectedDays(disc.applicable_days ? disc.applicable_days.split(',') : ['1', '2', '3', '4', '5', '6', '7']);
     setSelectedItemIds(disc.target_items?.map((t) => t.item_id) || []);
-    setSelectedTierIds(disc.membership_tier_ids || tiers.map((t) => t.id));
+    setSelectedTierIds(disc.membership_tier_ids ?? []);
     setIsModalOpen(true);
   };
 
@@ -521,6 +521,29 @@ export const DiscountsPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          <fieldset className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <legend className="px-1 text-xs font-bold text-slate-700">Pelanggan yang bisa memakai promo</legend>
+            <p className="text-xs text-slate-600">
+              Kosongkan pilihan tier agar promo berlaku untuk member dan non-member.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {tiers.map(tier => (
+                <label key={tier.id} className="flex items-center gap-1.5 text-xs text-slate-700">
+                  <input type="checkbox" checked={selectedTierIds.includes(tier.id)} onChange={event => {
+                    const checked = event.target.checked;
+                    setSelectedTierIds(ids => checked ? [...ids, tier.id] : ids.filter(id => id !== tier.id));
+                  }} />
+                  {tier.name}
+                </label>
+              ))}
+            </div>
+            {selectedTierIds.length > 0 && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedTierIds([])}>
+                Berlaku untuk semua pelanggan
+              </Button>
+            )}
+          </fieldset>
 
           {/* Specific Item Checkbox Selector */}
           {scope === 'SPECIFIC_ITEMS' && (

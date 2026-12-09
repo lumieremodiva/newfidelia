@@ -78,6 +78,7 @@ export interface CheckoutPayload {
   customer_name?: string | null;
   customer_phone?: string | null;
   discount_rule_id?: string | null;
+  skip_discounts?: boolean;
   payment_method: PaymentMethod;
   payment_method_id?: string | null;
   cash_received?: number;

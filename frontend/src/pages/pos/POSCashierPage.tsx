@@ -45,6 +45,7 @@ export const POSCashierPage: React.FC = () => {
     selectedCustomer,
     guestCustomer,
     summary,
+    appliedDiscountRule,
   } = useCart();
 
   // Data states
@@ -387,15 +388,17 @@ export const POSCashierPage: React.FC = () => {
       />
 
       {/* Single Payment Modal */}
-      <PaymentModal
+      {isPaymentModalOpen && <PaymentModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
         items={items}
         customer={selectedCustomer}
         guestCustomer={guestCustomer}
         summary={summary}
+        discounts={activeDiscounts}
+        initialDiscount={appliedDiscountRule}
         onSuccess={handleTransactionSuccess}
-      />
+      />}
 
       {/* Thermal Receipt Preview Modal */}
       <ReceiptModal

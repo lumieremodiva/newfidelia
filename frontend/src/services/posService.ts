@@ -182,11 +182,13 @@ export const posService = {
   calculateCartServer: async (
     items: CartItem[],
     customer?: Customer | null,
-    activePromo?: DiscountRule | null
+    activePromo?: DiscountRule | null,
+    skipDiscounts = false
   ): Promise<POSCartSummary> => {
     const payload = {
       customer_id: customer?.id ?? null,
       discount_rule_id: activePromo?.id ?? null,
+      skip_discounts: skipDiscounts,
       items: items.map(item => ({
         item_type: item.item_type,
         service_id: item.service_id,

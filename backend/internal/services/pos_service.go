@@ -74,6 +74,7 @@ type CheckoutRequest struct {
 	CustomerID       *uuid.UUID          `json:"customer_id,omitempty"`
 	CustomerName     string              `json:"customer_name,omitempty"`
 	CustomerPhone    string              `json:"customer_phone,omitempty"`
+	SkipDiscounts    bool                `json:"skip_discounts,omitempty"`
 	DiscountRuleID   *uuid.UUID          `json:"discount_rule_id,omitempty"`
 	PaymentMethod    string              `json:"payment_method"`
 	PaymentMethodID  *uuid.UUID          `json:"payment_method_id,omitempty"`
@@ -175,7 +176,7 @@ func (s *posService) CalculateCart(req CheckoutRequest) (*DiscountCalculationRes
 	if err != nil {
 		return nil, err
 	}
-	return s.evaluateCart(resolved, req.CustomerID, req.DiscountRuleID)
+	return s.evaluateCart(resolved, req.CustomerID, req.DiscountRuleID, req.SkipDiscounts)
 }
 
 // resolveItems validates every cart line and replaces the client supplied name/price with
@@ -258,7 +259,7 @@ func (s *posService) resolveItems(items []CheckoutItemInput) ([]resolvedItem, er
 
 // evaluateCart runs the discount engine and adds the tax/service charges from the
 // AdditionalCharge master data.
-func (s *posService) evaluateCart(items []resolvedItem, customerID, explicitRuleID *uuid.UUID) (*DiscountCalculationResult, error) {
+func (s *posService) evaluateCart(items []resolvedItem, customerID, explicitRuleID *uuid.UUID, skipDiscounts bool) (*DiscountCalculationResult, error) {
 	cartInputs := make([]CartItemInput, len(items))
 	for i, item := range items {
 		cartInputs[i] = CartItemInput{
@@ -271,7 +272,7 @@ func (s *posService) evaluateCart(items []resolvedItem, customerID, explicitRule
 		}
 	}
 
-	calc, err := s.discServ.EvaluateCartDiscounts(cartInputs, customerID, explicitRuleID)
+	calc, err := s.discServ.EvaluateCartDiscounts(cartInputs, customerID, explicitRuleID, skipDiscounts)
 	if err != nil {
 		return nil, err
 	}
@@ -339,7 +340,7 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 	}
 
 	// 3. Discounts and tax are evaluated server side.
-	calc, err := s.evaluateCart(resolved, req.CustomerID, req.DiscountRuleID)
+	calc, err := s.evaluateCart(resolved, req.CustomerID, req.DiscountRuleID, req.SkipDiscounts)
 	if err != nil {
 		return nil, fmt.Errorf("discount calculation failed: %w", err)
 	}

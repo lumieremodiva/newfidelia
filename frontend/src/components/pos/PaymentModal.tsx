@@ -6,7 +6,8 @@ import {
   Customer, 
   POSCartSummary, 
   CartItem,
-  PaymentMethodItem 
+  PaymentMethodItem,
+  DiscountRule
 } from '../../types';
 import { posService } from '../../services/posService';
 import { paymentMethodService } from '../../services/paymentMethodService';
@@ -29,6 +30,8 @@ interface PaymentModalProps {
   customer: Customer | null;
   guestCustomer?: { name: string; phone: string } | null;
   summary: POSCartSummary;
+  discounts: DiscountRule[];
+  initialDiscount: DiscountRule | null;
   onSuccess: (transaction: Transaction) => void;
 }
 
@@ -38,10 +41,34 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   items,
   customer,
   guestCustomer,
-  summary,
+  summary: cartSummary,
+  discounts,
+  initialDiscount,
   onSuccess
 }) => {
   const toast = useToast();
+
+  const [discount, setDiscount] = useState(initialDiscount?.id ?? 'auto');
+  const [preview, setPreview] = useState<{ choice: string; summary: POSCartSummary }>();
+  const [previewError, setPreviewError] = useState('');
+  const selectedPromo = discounts.find(rule => rule.id === discount)
+    ?? (initialDiscount?.id === discount ? initialDiscount : null);
+  const summary = preview?.choice === discount ? preview.summary : cartSummary;
+  const previewReady = preview?.choice === discount && !previewError;
+  const availableDiscounts = discounts.filter(rule =>
+    !rule.membership_tier_ids?.length ||
+    rule.membership_tier_ids.includes(customer?.membership_tier?.id ?? customer?.membership_tier_id ?? '')
+  );
+
+  useEffect(() => {
+    let active = true;
+    setPreview(undefined);
+    setPreviewError('');
+    posService.calculateCartServer(items, customer, selectedPromo, discount === 'none')
+      .then(value => { if (active) setPreview({ choice: discount, summary: value }); })
+      .catch(error => { if (active) setPreviewError(error instanceof Error ? error.message : 'Total pembayaran gagal dihitung.'); });
+    return () => { active = false; };
+  }, [items, customer, selectedPromo, discount]);
 
   const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodItem[]>([]);
   const [selectedMethodId, setSelectedMethodId] = useState<string>('');
@@ -121,6 +148,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   ].filter(p => p.value >= summary.total_amount || p.label === 'Uang Pas');
 
   const handlePromptCheckout = () => {
+    if (!previewReady) return;
     if (summary.discount_note) {
       toast.error('Promo Tidak Bisa Dipakai', summary.discount_note);
       return;
@@ -140,6 +168,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   };
 
   const executeCheckout = async () => {
+    if (!previewReady || summary.discount_note) return;
     setIsProcessing(true);
     try {
       // Only the cashier's intent is sent. Prices, discounts, tax, total, MDR charge, net
@@ -148,7 +177,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         customer_id: customer?.id || null,
         customer_name: customer?.name || guestCustomer?.name || 'Pelanggan',
         customer_phone: customer?.phone || guestCustomer?.phone || '',
-        discount_rule_id: summary.applied_discount_rule?.id || null,
+        discount_rule_id: selectedPromo?.id ?? summary.applied_discount_rule?.id ?? null,
+        skip_discounts: discount === 'none',
         payment_method: legacyPaymentMethod,
         payment_method_id: selectedPM?.id || null,
         cash_received: isCash ? cashReceived : summary.total_amount,
@@ -195,7 +225,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <Button
               variant="primary"
               size="lg"
-              disabled={!selectedPM || isCashInsufficient || isDepositInsufficient}
+              disabled={!selectedPM || !previewReady || !!summary.discount_note || isCashInsufficient || isDepositInsufficient}
               leftIcon={<CheckCircle2 className="w-5 h-5" />}
               onClick={handlePromptCheckout}
               className="px-6 shadow-lg shadow-brand-600/30"
@@ -227,6 +257,37 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 <p className="text-[10px] text-slate-400 font-mono">{guestCustomer.phone}</p>
               </div>
             ) : null}
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+            <label htmlFor="payment-discount" className="block text-xs font-bold text-slate-700">Diskon</label>
+            <select id="payment-discount" value={discount} disabled={isProcessing}
+              onChange={event => {
+                setPreview(undefined);
+                setDiscount(event.target.value);
+              }}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              <option value="auto">Otomatis</option>
+              <option value="none">Tanpa diskon</option>
+              {selectedPromo && !availableDiscounts.some(rule => rule.id === selectedPromo.id) &&
+                <option value={selectedPromo.id}>{selectedPromo.name}</option>}
+              {availableDiscounts.map(rule => (
+                <option key={rule.id} value={rule.id}>
+                  {rule.name} · {rule.discount_type === 'PERCENT'
+                    ? `${rule.discount_value}%`
+                    : `Rp ${rule.discount_value.toLocaleString('id-ID')}`}
+                </option>
+              ))}
+            </select>
+            {previewError || (previewReady && summary.discount_note) ? (
+              <p role="alert" className="text-xs text-rose-700">{previewError || summary.discount_note}</p>
+            ) : !previewReady ? (
+              <p role="status" className="text-xs text-slate-500">Menghitung total pembayaran…</p>
+            ) : (
+              <p className="text-xs text-slate-600">
+                Potongan Rp {(summary.item_discounts_total + summary.bill_discount_total).toLocaleString('id-ID')}
+              </p>
+            )}
           </div>
 
           {/* Payment Methods Grid */}

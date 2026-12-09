@@ -53,7 +53,7 @@ type DiscountService interface {
 	DeleteDiscountRule(id uuid.UUID) error
 
 	// Engine Evaluation
-	EvaluateCartDiscounts(items []CartItemInput, customerID *uuid.UUID, explicitRuleID *uuid.UUID) (*DiscountCalculationResult, error)
+	EvaluateCartDiscounts(items []CartItemInput, customerID *uuid.UUID, explicitRuleID *uuid.UUID, skipDiscounts bool) (*DiscountCalculationResult, error)
 }
 
 type discountService struct {
@@ -101,7 +101,7 @@ func (s *discountService) DeleteDiscountRule(id uuid.UUID) error {
 }
 
 // EvaluateCartDiscounts runs the Dynamic Discount Engine Pipeline
-func (s *discountService) EvaluateCartDiscounts(items []CartItemInput, customerID *uuid.UUID, explicitRuleID *uuid.UUID) (*DiscountCalculationResult, error) {
+func (s *discountService) EvaluateCartDiscounts(items []CartItemInput, customerID *uuid.UUID, explicitRuleID *uuid.UUID, skipDiscounts bool) (*DiscountCalculationResult, error) {
 	now := time.Now()
 	wibLoc := time.FixedZone("WIB", 7*3600)
 	nowWIB := now.In(wibLoc)
@@ -152,7 +152,7 @@ func (s *discountService) EvaluateCartDiscounts(items []CartItemInput, customerI
 		subtotal:    subtotal,
 	}
 
-	if explicitRuleID != nil && *explicitRuleID != uuid.Nil {
+	if !skipDiscounts && explicitRuleID != nil && *explicitRuleID != uuid.Nil {
 		// An explicitly requested rule must pass exactly the same eligibility gates as an
 		// automatically selected one. Sending an arbitrary rule id (e.g. a happy-hour promo
 		// outside its window, or a tier-only promo for a non member) must not work.
@@ -164,7 +164,7 @@ func (s *discountService) EvaluateCartDiscounts(items []CartItemInput, customerI
 		} else {
 			activeRules = append(activeRules, *rule)
 		}
-	} else {
+	} else if !skipDiscounts {
 		candidates, err := s.discRepo.FindActiveRulesForDate(currentDate)
 		if err == nil {
 			for i := range candidates {
@@ -285,13 +285,17 @@ func (s *discountService) EvaluateCartDiscounts(items []CartItemInput, customerI
 		}
 	}
 
+	if !skipDiscounts && explicitRuleID != nil && *explicitRuleID != uuid.Nil && bestAppliedRule == nil && rejectionReason == "" {
+		rejectionReason = "promo tidak memberikan potongan untuk item dalam keranjang ini"
+	}
+
 	// 5. Fallback: If no promo rule applied, apply Membership Tier discount if available
 	var appliedRuleID *uuid.UUID
 	var appliedRuleName string
 	if bestAppliedRule != nil {
 		appliedRuleID = &bestAppliedRule.ID
 		appliedRuleName = bestAppliedRule.Name
-	} else if tierDiscountPercent > 0 {
+	} else if !skipDiscounts && tierDiscountPercent > 0 {
 		tierDisc := money.PercentOf(subtotal, tierDiscountPercent)
 		bestDiscountTotal = tierDisc
 		appliedRuleName = fmt.Sprintf("Membership Tier Discount (%s - %.1f%%)", tierName, tierDiscountPercent)
