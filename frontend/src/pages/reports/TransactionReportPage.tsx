@@ -35,6 +35,7 @@ type ArchiveDetail = ReportTransaction & {
 };
 
 const archiveYears = Array.from({ length: 9 }, (_, index) => 2022 - index);
+const pendingYears = Array.from({ length: 5 }, (_, index) => 2026 - index);   // Tahun 2022-2026
 const archiveStatuses: Record<string, string> = { Paid: 'Lunas', Input: 'Belum lunas', Cancel: 'Batal' };
 const currentStatuses: Record<string, string> = { PAID: 'Lunas', VOID: 'Batal', REFUNDED: 'Dikembalikan' };
 const titles = { current: 'Tahun 2027', pending: 'Tahun 2022-2026', archive: 'Tahun 2014-2022' };
@@ -45,12 +46,12 @@ export default function TransactionReportPage({ source }: { source: keyof typeof
   const current = source === 'current';
   const pending = source === 'pending';
   const statusLabels = current ? currentStatuses : archiveStatuses;
-  const [year, setYear] = useState('');
+  const [year, setYear] = useState(pending ? '2026' : '');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [report, setReport] = useState<ReportPage | null>(null);
-  const years = current ? (report?.years ?? []) : archiveYears;
+  const years = current ? (report?.years ?? []) : (pending ? pendingYears : archiveYears);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -58,14 +59,15 @@ export default function TransactionReportPage({ source }: { source: keyof typeof
   const [detailError, setDetailError] = useState('');
 
   useEffect(() => {
-    if (pending) return;
     const controller = new AbortController();
     setPhase('loading');
     const timeout = window.setTimeout(async () => {
       try {
         const url = current ? '/transaction-reports/current' : '/transaction-archive';
         const response = await apiClient.get<ReportPage>(url, {
-          params: { year, status, search, page },
+          params: pending
+            ? { year: year || '2026', status, search, page, source: 'kasir' }
+            : { year, status, search, page, source: 'legacy' },
           signal: controller.signal,
         });
         if (!controller.signal.aborted) {

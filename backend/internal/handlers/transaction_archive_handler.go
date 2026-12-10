@@ -71,8 +71,8 @@ func (h *TransactionArchiveHandler) List(c *gin.Context) {
 
 	year := c.Query("year")
 	yearNumber, yearErr := strconv.Atoi(year)
-	if year != "" && (yearErr != nil || len(year) != 4 || yearNumber < 2014 || yearNumber > 2022) {
-		ErrorResponse(c, http.StatusBadRequest, "Pilih tahun antara 2014 dan 2022.")
+	if year != "" && (yearErr != nil || len(year) != 4 || yearNumber < 2014 || yearNumber > 2026) {
+		ErrorResponse(c, http.StatusBadRequest, "Pilih tahun antara 2014 dan 2026.")
 		return
 	}
 	status := c.Query("status")
@@ -86,6 +86,14 @@ func (h *TransactionArchiveHandler) List(c *gin.Context) {
 		return
 	}
 	base := db.Table(archiveTransactions)
+	// Pisahkan sumber data: "kasir" = hasil impor kasir.salonfidelia.com (kode KS-...),
+	// "legacy" = arsip lama (kode FIDELIA-...). Tanpa source = keduanya.
+	switch c.Query("source") {
+	case "kasir":
+		base = base.Where("code LIKE 'KS-%'")
+	case "legacy":
+		base = base.Where("code LIKE 'FIDELIA-%'")
+	}
 	if year != "" {
 		base = base.Where("transaction_date >= ?::date AND transaction_date < ?::date", year+"-01-01", strconv.Itoa(yearNumber+1)+"-01-01")
 	}
