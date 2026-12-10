@@ -46,6 +46,8 @@ export const POSCashierPage: React.FC = () => {
     guestCustomer,
     summary,
     appliedDiscountRule,
+    skipDiscounts,
+    setDiscountRule,
   } = useCart();
 
   // Data states
@@ -396,7 +398,9 @@ export const POSCashierPage: React.FC = () => {
         guestCustomer={guestCustomer}
         summary={summary}
         discounts={activeDiscounts}
-        initialDiscount={appliedDiscountRule}
+        selectedDiscount={appliedDiscountRule}
+        skipDiscounts={skipDiscounts}
+        onDiscountChange={setDiscountRule}
         onSuccess={handleTransactionSuccess}
       />}
 

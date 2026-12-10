@@ -43,9 +43,9 @@ interface SidebarProps {
 }
 
 const turnoverLinks = [
-  { to: '/laporan/omset', label: 'Omset' },
-  { to: '/laporan/2022-2026', label: 'Laporan 2022-2026' },
-  { to: '/laporan/2014-2022', label: 'Laporan 2014-2022' },
+  { to: '/laporan/omset', label: 'Tahun 2027' },
+  { to: '/laporan/2022-2026', label: 'Tahun 2022-2026' },
+  { to: '/laporan/2014-2022', label: 'Tahun 2014-2022' },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -386,8 +386,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               aria-expanded={!collapsed && isTurnoverOpen}
               aria-controls="turnover-menu"
-              aria-label="Laporan Omset"
-              title={collapsed ? 'Laporan Omset' : undefined}
+              aria-label="Laporan Tahunan"
+              title={collapsed ? 'Laporan Tahunan' : undefined}
               onClick={() => {
                 if (collapsed) {
                   setCollapsed(false);
@@ -405,7 +405,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <span className="flex items-center gap-3">
                 <FileText className="h-5 w-5 shrink-0 text-brand-400" aria-hidden="true" />
-                {!collapsed && <span className="truncate">Laporan Omset</span>}
+                {!collapsed && <span className="truncate">Laporan Tahunan</span>}
               </span>
               {!collapsed && <ChevronDown className={clsx('h-4 w-4 transition-transform', isTurnoverOpen && 'rotate-180')} aria-hidden="true" />}
             </button>

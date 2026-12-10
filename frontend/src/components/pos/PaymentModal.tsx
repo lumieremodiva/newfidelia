@@ -31,7 +31,9 @@ interface PaymentModalProps {
   guestCustomer?: { name: string; phone: string } | null;
   summary: POSCartSummary;
   discounts: DiscountRule[];
-  initialDiscount: DiscountRule | null;
+  selectedDiscount: DiscountRule | null;
+  skipDiscounts: boolean;
+  onDiscountChange: (rule: DiscountRule | null, skipDiscounts: boolean) => void;
   onSuccess: (transaction: Transaction) => void;
 }
 
@@ -43,16 +45,17 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   guestCustomer,
   summary: cartSummary,
   discounts,
-  initialDiscount,
+  selectedDiscount,
+  skipDiscounts,
+  onDiscountChange,
   onSuccess
 }) => {
   const toast = useToast();
 
-  const [discount, setDiscount] = useState(initialDiscount?.id ?? 'auto');
+  const discount = skipDiscounts ? 'none' : (selectedDiscount?.id ?? 'auto');
   const [preview, setPreview] = useState<{ choice: string; summary: POSCartSummary }>();
   const [previewError, setPreviewError] = useState('');
-  const selectedPromo = discounts.find(rule => rule.id === discount)
-    ?? (initialDiscount?.id === discount ? initialDiscount : null);
+  const selectedPromo = selectedDiscount;
   const summary = preview?.choice === discount ? preview.summary : cartSummary;
   const previewReady = preview?.choice === discount && !previewError;
   const availableDiscounts = discounts.filter(rule =>
@@ -264,7 +267,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <select id="payment-discount" value={discount} disabled={isProcessing}
               onChange={event => {
                 setPreview(undefined);
-                setDiscount(event.target.value);
+                setPreviewError('');
+                const choice = event.target.value;
+                onDiscountChange(discounts.find(rule => rule.id === choice) ?? null, choice === 'none');
               }}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
               <option value="auto">Otomatis</option>
@@ -283,11 +288,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <p role="alert" className="text-xs text-rose-700">{previewError || summary.discount_note}</p>
             ) : !previewReady ? (
               <p role="status" className="text-xs text-slate-500">Menghitung total pembayaran…</p>
-            ) : (
+            ) : !skipDiscounts && summary.item_discounts_total + summary.bill_discount_total > 0 ? (
               <p className="text-xs text-slate-600">
                 Potongan Rp {(summary.item_discounts_total + summary.bill_discount_total).toLocaleString('id-ID')}
               </p>
-            )}
+            ) : null}
           </div>
 
           {/* Payment Methods Grid */}

@@ -323,7 +323,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({
               value={appliedDiscountRule?.id || ''}
               onChange={(val) => {
                 const rule = activeDiscounts.find((d) => d.id === val) || null;
-                setDiscountRule(rule);
+                setDiscountRule(rule, !val);
               }}
               multiple={false}
               size="sm"

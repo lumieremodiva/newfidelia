@@ -9,6 +9,7 @@ export interface OrderTab {
   selectedCustomer: Customer | null;
   guestCustomer: { name: string; phone: string } | null;
   appliedDiscountRule: DiscountRule | null;
+  skipDiscounts: boolean;
   summary: POSCartSummary;
   createdAt: number;
 }
@@ -28,6 +29,7 @@ interface CartState {
   selectedCustomer: Customer | null;
   guestCustomer: { name: string; phone: string } | null;
   appliedDiscountRule: DiscountRule | null;
+  skipDiscounts: boolean;
   summary: POSCartSummary;
 
   // Multi-tab actions
@@ -63,7 +65,7 @@ interface CartState {
   ) => void;
   setCustomer: (customer: Customer | null) => void;
   setGuestCustomer: (guest: { name: string; phone: string } | null) => void;
-  setDiscountRule: (rule: DiscountRule | null) => void;
+  setDiscountRule: (rule: DiscountRule | null, skipDiscounts?: boolean) => void;
   clearCart: () => void;
   recalculate: () => void;
 }
@@ -84,6 +86,7 @@ const initialTab: OrderTab = {
   selectedCustomer: null,
   guestCustomer: null,
   appliedDiscountRule: null,
+  skipDiscounts: false,
   summary: { ...initialSummary },
   createdAt: Date.now()
 };
@@ -95,6 +98,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   selectedCustomer: null,
   guestCustomer: null,
   appliedDiscountRule: null,
+  skipDiscounts: false,
   summary: initialSummary,
 
   createTab: (name?: string) => {
@@ -109,6 +113,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: null,
       guestCustomer: null,
       appliedDiscountRule: null,
+      skipDiscounts: false,
       summary: { ...initialSummary },
       createdAt: Date.now()
     };
@@ -120,6 +125,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: null,
       guestCustomer: null,
       appliedDiscountRule: null,
+      skipDiscounts: false,
       summary: { ...initialSummary }
     });
 
@@ -137,6 +143,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: target.selectedCustomer,
       guestCustomer: target.guestCustomer,
       appliedDiscountRule: target.appliedDiscountRule,
+      skipDiscounts: target.skipDiscounts ?? false,
       summary: target.summary
     });
   },
@@ -153,6 +160,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         selectedCustomer: null,
         guestCustomer: null,
         appliedDiscountRule: null,
+        skipDiscounts: false,
         summary: { ...initialSummary },
         createdAt: Date.now()
       };
@@ -163,6 +171,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         selectedCustomer: null,
         guestCustomer: null,
         appliedDiscountRule: null,
+        skipDiscounts: false,
         summary: { ...initialSummary }
       });
       return;
@@ -184,6 +193,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: nextActiveTab.selectedCustomer,
       guestCustomer: nextActiveTab.guestCustomer,
       appliedDiscountRule: nextActiveTab.appliedDiscountRule,
+      skipDiscounts: nextActiveTab.skipDiscounts ?? false,
       summary: nextActiveTab.summary
     });
   },
@@ -196,11 +206,11 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   recalculate: () => {
-    const { items, selectedCustomer, appliedDiscountRule, activeTabId, tabs } = get();
+    const { items, selectedCustomer, appliedDiscountRule, skipDiscounts, activeTabId, tabs } = get();
     const requestId = ++previewRequestId;
 
     // 1. Provisional local estimate so the cashier never waits on the network to see a total.
-    const estimate = posService.calculateCart(items, selectedCustomer, appliedDiscountRule);
+    const estimate = posService.calculateCart(items, skipDiscounts ? null : selectedCustomer, appliedDiscountRule);
 
     // Sync active tab
     const updatedTabs = tabs.map(t => {
@@ -211,6 +221,7 @@ export const useCartStore = create<CartState>((set, get) => ({
           selectedCustomer,
           guestCustomer: get().guestCustomer,
           appliedDiscountRule,
+          skipDiscounts,
           summary: estimate
         };
       }
@@ -226,7 +237,7 @@ export const useCartStore = create<CartState>((set, get) => ({
     // 2. Authoritative calculation. Prices, promo eligibility and tax are resolved by the
     //    backend, so the total shown here is exactly what checkout will charge.
     posService
-      .calculateCartServer(items, selectedCustomer, appliedDiscountRule)
+      .calculateCartServer(items, selectedCustomer, appliedDiscountRule, skipDiscounts)
       .then((serverSummary) => {
         if (requestId !== previewRequestId) return;
         const state = get();
@@ -435,8 +446,8 @@ export const useCartStore = create<CartState>((set, get) => ({
     get().recalculate();
   },
 
-  setDiscountRule: (rule: DiscountRule | null) => {
-    set({ appliedDiscountRule: rule });
+  setDiscountRule: (rule: DiscountRule | null, skipDiscounts = false) => {
+    set({ appliedDiscountRule: rule, skipDiscounts });
     get().recalculate();
   },
 
@@ -451,6 +462,7 @@ export const useCartStore = create<CartState>((set, get) => ({
           selectedCustomer: null,
           guestCustomer: null,
           appliedDiscountRule: null,
+          skipDiscounts: false,
           summary: { ...initialSummary }
         };
       }
@@ -462,6 +474,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: null,
       guestCustomer: null,
       appliedDiscountRule: null,
+      skipDiscounts: false,
       summary: { ...initialSummary },
       tabs: updatedTabs
     });

@@ -37,7 +37,7 @@ type ArchiveDetail = ReportTransaction & {
 const archiveYears = Array.from({ length: 9 }, (_, index) => 2022 - index);
 const archiveStatuses: Record<string, string> = { Paid: 'Lunas', Input: 'Belum lunas', Cancel: 'Batal' };
 const currentStatuses: Record<string, string> = { PAID: 'Lunas', VOID: 'Batal', REFUNDED: 'Dikembalikan' };
-const titles = { current: 'Omset', pending: 'Laporan 2022-2026', archive: 'Laporan 2014-2022' };
+const titles = { current: 'Tahun 2027', pending: 'Tahun 2022-2026', archive: 'Tahun 2014-2022' };
 const formatDate = (date: string) => date.split('-').reverse().join('/');
 const formatCount = (count: number) => count.toLocaleString('id-ID');
 
