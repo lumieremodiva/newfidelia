@@ -103,7 +103,7 @@ export default function TransactionReportPage({ source }: { source: keyof typeof
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold text-slate-900">{titles[source]}</h1>
-      {!pending && (
+      {(
         <div className="grid items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
           <label className="space-y-1 text-xs font-semibold text-slate-700">
             <span>Tahun</span>
@@ -126,10 +126,10 @@ export default function TransactionReportPage({ source }: { source: keyof typeof
         </div>
       )}
 
-      {!pending && phase === 'loading' && <p role="status" className="text-sm text-slate-600">Memuat transaksi…</p>}
-      {!pending && phase === 'error' && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      {phase === 'loading' && <p role="status" className="text-sm text-slate-600">Memuat transaksi…</p>}
+      {phase === 'error' && <p role="alert" className="text-sm text-rose-700">{error}</p>}
 
-      {!pending && phase === 'ready' && report && (
+      {phase === 'ready' && report && (
         <dl className="grid gap-3 sm:grid-cols-3">
           {[
             ['Jumlah transaksi', formatCount(report.total)],
@@ -157,7 +157,7 @@ export default function TransactionReportPage({ source }: { source: keyof typeof
             </TableRow>
           </TableHeader>
           <TableBody>
-            {!pending && phase === 'ready' && report?.items.map(item => (
+            {phase === 'ready' && report?.items.map(item => (
               <TableRow key={item.id ?? item.code}>
                 <TableCell>{formatDate(item.transaction_date)}</TableCell>
                 <TableCell>
@@ -177,13 +177,12 @@ export default function TransactionReportPage({ source }: { source: keyof typeof
                 <TableCell className="text-right tabular-nums">{formatRupiah(item.amount_paid)}</TableCell>
               </TableRow>
             ))}
-            {pending && <TableRow><TableCell colSpan={6}>Data transaksi 2022-2026 belum tersedia.</TableCell></TableRow>}
-            {!pending && phase === 'ready' && report?.items.length === 0 &&
+            {phase === 'ready' && report?.items.length === 0 &&
               <TableRow><TableCell colSpan={6}>Tidak ada transaksi yang cocok.</TableCell></TableRow>}
           </TableBody>
         </Table>
       </div>
-      {!pending && phase === 'ready' && report && report.total > report.page_size && (
+      {phase === 'ready' && report && report.total > report.page_size && (
         <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
           <span>Halaman {formatCount(report.page)} dari {formatCount(Math.ceil(report.total / report.page_size))}</span>
           <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Sebelumnya</Button>
