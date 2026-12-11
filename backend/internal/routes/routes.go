@@ -92,7 +92,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	posHandler := handlers.NewPOSHandler(posService)
 	appHandler := handlers.NewAppointmentHandler(appService)
 	payHandler := handlers.NewPayrollHandler(payService)
-	commHandler := handlers.NewCommissionHandler(commService)
+	commHandler := handlers.NewCommissionHandler(commService, db)
 	pmHandler := handlers.NewPaymentMethodHandler(pmService)
 	chargeHandler := handlers.NewAdditionalChargeHandler(chargeService)
 	cashHandler := handlers.NewCashHandler(db)
@@ -213,6 +213,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 				tiers.GET("", middleware.RequireAnyPermission("membership:view", "membership:update", "pos:view", "pos:access", "customer:view"), custHandler.GetAllTiers)
 				tiers.POST("", middleware.RequireAnyPermission("membership:update", "membership:manage"), custHandler.CreateTier)
 				tiers.PUT("/:id", middleware.RequireAnyPermission("membership:update", "membership:manage"), custHandler.UpdateTier)
+				tiers.PATCH("/:id/discount", middleware.RequireAnyPermission("membership:update", "membership:manage"), custHandler.UpdateTierDiscount)
 			}
 
 			// 8. Products & Inventory
@@ -342,6 +343,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 				{
 					periods.GET("", middleware.RequireAnyPermission("payroll:view", "payroll:manage"), payHandler.GetAllPeriods)
 					periods.GET("/:id", middleware.RequireAnyPermission("payroll:view", "payroll:manage"), payHandler.GetPeriodByID)
+					periods.DELETE("/:id", middleware.RequireAnyPermission("payroll:delete", "payroll:manage"), payHandler.DeletePeriod)
 					periods.GET("/:id/records", middleware.RequireAnyPermission("payroll:view", "payroll:manage"), payHandler.GetPeriodRecords)
 				}
 
@@ -353,6 +355,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 			// 15. Stylist Commissions
 			commissions := protected.Group("/commissions")
 			{
+				commissions.GET("/monthly-report", middleware.RequireAnyPermission("commission:view", "commission:manage"), commHandler.GetMonthlyReport)
 				commissions.GET("/my-summary", middleware.RequireAnyPermission("commission:view_own"), commHandler.GetMySummary)
 				commissions.GET("/my-history", middleware.RequireAnyPermission("commission:view_own"), commHandler.GetMyHistory)
 				commissions.GET("/employee/:id", middleware.RequireAnyPermission("commission:view", "commission:manage"), commHandler.GetEmployeeCommissions)

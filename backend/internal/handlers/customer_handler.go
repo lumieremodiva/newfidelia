@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/fidelia/pos-backend/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type CustomerHandler struct {
@@ -159,6 +161,31 @@ func (h *CustomerHandler) CreateTier(c *gin.Context) {
 		return
 	}
 	CreatedResponse(c, created, "Membership tier created successfully")
+}
+
+func (h *CustomerHandler) UpdateTierDiscount(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "ID tier tidak valid.")
+		return
+	}
+	var input struct {
+		Percent *float64 `json:"discount_percentage" binding:"required,gte=0,lte=100"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "Persentase diskon harus antara 0 dan 100.")
+		return
+	}
+	tier, err := h.custService.UpdateTierDiscount(id, *input.Percent)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		ErrorResponse(c, http.StatusNotFound, "Tier membership tidak ditemukan.")
+		return
+	}
+	if err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, "Diskon tier gagal disimpan.")
+		return
+	}
+	SuccessResponse(c, tier)
 }
 
 func (h *CustomerHandler) UpdateTier(c *gin.Context) {

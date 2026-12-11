@@ -12,6 +12,7 @@ import TransactionHistoryPage from './pages/pos/TransactionHistoryPage';
 import TransactionDetailPage from './pages/pos/TransactionDetailPage';
 import ClosingShiftPage from './pages/pos/ClosingShiftPage';
 import TransactionReportPage from './pages/reports/TransactionReportPage';
+import CommissionReportPage from './pages/reports/CommissionReportPage';
 import ExpensesPage from './pages/expenses/ExpensesPage';
 import AttendancePage from './pages/attendance/AttendancePage';
 import StylistPortalPage from './pages/stylist/StylistPortalPage';
@@ -282,6 +283,18 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
+
+            <Route path="/laporan-komisi" element={
+              <ProtectedRoute requiredPermission={['commission:view', 'commission:manage']}>
+                <CommissionReportPage key="monthly-commission" />
+              </ProtectedRoute>
+            } />
+
+            <Route path="/laporan-komisi/:employeeId" element={
+              <ProtectedRoute requiredPermission={['commission:view', 'commission:manage']}>
+                <CommissionReportPage key="employee-commission" />
+              </ProtectedRoute>
+            } />
 
             {/* Payroll & Komisi Routes */}
             <Route

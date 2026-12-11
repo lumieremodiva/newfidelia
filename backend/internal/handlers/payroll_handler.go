@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/fidelia/pos-backend/internal/middleware"
 	"github.com/fidelia/pos-backend/internal/models"
+	"github.com/fidelia/pos-backend/internal/repository"
 	"github.com/fidelia/pos-backend/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type PayrollHandler struct {
@@ -120,6 +123,25 @@ func (h *PayrollHandler) GetPeriodByID(c *gin.Context) {
 		return
 	}
 	SuccessResponse(c, period)
+}
+
+func (h *PayrollHandler) DeletePeriod(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "ID periode penggajian tidak valid.")
+		return
+	}
+	err = h.payService.DeletePeriod(id)
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		ErrorResponse(c, http.StatusNotFound, "Periode penggajian tidak ditemukan.")
+	case errors.Is(err, repository.ErrPayrollPeriodNotDraft):
+		ErrorResponse(c, http.StatusConflict, err.Error())
+	case err != nil:
+		ErrorResponse(c, http.StatusInternalServerError, "Periode penggajian gagal dihapus.")
+	default:
+		c.Status(http.StatusNoContent)
+	}
 }
 
 func (h *PayrollHandler) GeneratePeriod(c *gin.Context) {

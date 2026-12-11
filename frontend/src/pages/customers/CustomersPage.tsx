@@ -92,6 +92,10 @@ export const CustomersPage: React.FC = () => {
   const { hasAnyPermission } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [membershipTiers, setMembershipTiers] = useState<MembershipTier[]>([]);
+  const [editingTier, setEditingTier] = useState<MembershipTier | null>(null);
+  const [tierDiscount, setTierDiscount] = useState('');
+  const [savingTier, setSavingTier] = useState(false);
+  const canEditTiers = hasAnyPermission(['membership:update', 'membership:manage']);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -120,6 +124,30 @@ export const CustomersPage: React.FC = () => {
   const [isDeleteCustConfirmOpen, setIsDeleteCustConfirmOpen] = useState<boolean>(false);
   const [deletingCust, setDeletingCust] = useState<Customer | null>(null);
   const [isTopupConfirmOpen, setIsTopupConfirmOpen] = useState<boolean>(false);
+
+  const selectDiscountTier = (tier: MembershipTier) => {
+    setEditingTier(tier);
+    setTierDiscount(String(tier.discount_percentage));
+  };
+
+  const saveTierDiscount = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingTier || !canEditTiers || savingTier) return;
+    setSavingTier(true);
+    try {
+      const updated = await customerService.updateTierDiscount(editingTier.id, Number(tierDiscount));
+      setMembershipTiers(tiers => tiers.map(tier => tier.id === updated.id ? updated : tier));
+      setCustomers(list => list.map(customer =>
+        customer.membership_tier_id === updated.id ? { ...customer, membership_tier: updated } : customer
+      ));
+      setEditingTier(null);
+      toast.success('Diskon Tier Diperbarui', updated.name + ': ' + updated.discount_percentage + '%');
+    } catch (error) {
+      toast.error('Gagal Menyimpan Diskon', error instanceof Error ? error.message : 'Coba lagi.');
+    } finally {
+      setSavingTier(false);
+    }
+  };
 
   const loadCustomerData = async () => {
     try {
@@ -296,12 +324,18 @@ export const CustomersPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <ImportExportButtons
             entity="members"
             canImport={hasAnyPermission(['customer:create', 'customer:update', 'customer:delete', 'customer:manage'])}
             onImported={loadCustomerData}
           />
+          {canEditTiers && (
+            <Button variant="outline" size="sm" disabled={membershipTiers.length === 0}
+              leftIcon={<Edit2 className="h-4 w-4" />} onClick={() => selectDiscountTier(membershipTiers[0])}>
+              Edit Diskon Tier
+            </Button>
+          )}
           <Button
             variant="primary"
             leftIcon={<Plus className="w-4 h-4" />}
@@ -312,6 +346,31 @@ export const CustomersPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      <Modal isOpen={!!editingTier} onClose={() => { if (!savingTier) setEditingTier(null); }}
+        title="Edit Diskon Tier Membership" size="sm">
+        <form onSubmit={saveTierDiscount} className="space-y-4">
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Tier Membership</span>
+            <select value={editingTier?.id ?? ''} disabled={savingTier}
+              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+              onChange={event => {
+                const tier = membershipTiers.find(item => item.id === event.target.value);
+                if (tier) selectDiscountTier(tier);
+              }}>
+              {membershipTiers.map(tier => (
+                <option key={tier.id} value={tier.id}>{tier.name} · {tier.discount_percentage}%</option>
+              ))}
+            </select>
+          </label>
+          <Input label="Diskon (%)" type="number" min={0} max={100} step={0.01} required
+            value={tierDiscount} disabled={savingTier} onChange={event => setTierDiscount(event.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" disabled={savingTier} onClick={() => setEditingTier(null)}>Batal</Button>
+            <Button type="submit" isLoading={savingTier}>Simpan</Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Search Bar */}
       <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">

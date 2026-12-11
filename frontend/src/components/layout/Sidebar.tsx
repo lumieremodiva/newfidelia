@@ -63,6 +63,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // master data di bawahnya, supaya tidak ada judul menggantung untuk akun staf biasa.
   const canSeeMasterData = showMasterData && hasAnyPermission([
     'report:view',
+    'commission:view',
+    'commission:manage',
     'service:view',
     'service:manage',
     'category:view',
@@ -426,6 +428,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {showMasterData && hasAnyPermission(['commission:view', 'commission:manage']) && (
+          <NavLink
+            to="/laporan-komisi"
+            title={collapsed ? 'Laporan Komisi' : undefined}
+            className={({ isActive }) => clsx(
+              'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+              isActive ? 'bg-brand-600 text-white' : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-100'
+            )}
+          >
+            <Coins className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {!collapsed && <span className="truncate">Laporan Komisi</span>}
+          </NavLink>
         )}
 
         {/* DROPDOWN: Layanan & Produk */}

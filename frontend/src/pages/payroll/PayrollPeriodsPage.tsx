@@ -16,7 +16,8 @@ import {
   Download,
   CheckSquare,
   Square,
-  DollarSign
+  DollarSign,
+  Trash2
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -26,10 +27,15 @@ import Badge from '../../components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
 import { DateRangePicker, DateRange } from '../../components/ui/DateRangePicker';
 import { useToast } from '../../hooks/useToast';
+import { useAuth } from '../../hooks/useAuth';
 import { printArea } from '../../utils/print';
 
 export const PayrollPeriodsPage: React.FC = () => {
   const toast = useToast();
+  const { hasAnyPermission } = useAuth();
+  const canDeletePeriods = hasAnyPermission(['payroll:delete', 'payroll:manage']);
+  const [deletingPeriod, setDeletingPeriod] = useState<PayrollPeriod | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [periods, setPeriods] = useState<PayrollPeriod[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -66,6 +72,21 @@ export const PayrollPeriodsPage: React.FC = () => {
   // Batch Print Container State
   const [slipsToPrint, setSlipsToPrint] = useState<PayrollRecord[]>([]);
   const [isBatchPrintModalOpen, setIsBatchPrintModalOpen] = useState<boolean>(false);
+
+  const deleteDraftPeriod = async () => {
+    if (!deletingPeriod || !canDeletePeriods || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await payrollService.deletePeriod(deletingPeriod.id);
+      setPeriods(list => list.filter(period => period.id !== deletingPeriod.id));
+      setDeletingPeriod(null);
+      toast.success('Periode Penggajian Dihapus', deletingPeriod.period_name);
+    } catch (error) {
+      toast.error('Gagal Menghapus Periode', error instanceof Error ? error.message : 'Coba lagi.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const loadPayrollData = async () => {
     setIsLoading(true);
@@ -318,7 +339,7 @@ export const PayrollPeriodsPage: React.FC = () => {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">
-                    <div className="flex items-center justify-center">
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
                       <Button
                         size="sm"
                         variant="outline"
@@ -328,6 +349,13 @@ export const PayrollPeriodsPage: React.FC = () => {
                       >
                         Lihat Slip
                       </Button>
+                      {canDeletePeriods && p.can_delete && (
+                        <Button variant="ghost" size="icon" title="Hapus periode"
+                          aria-label={'Hapus periode ' + p.period_name} className="text-rose-600"
+                          onClick={() => setDeletingPeriod(p)}>
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -746,6 +774,17 @@ export const PayrollPeriodsPage: React.FC = () => {
           </div>
         </Modal>
       )}
+
+      <ConfirmModal
+        isOpen={!!deletingPeriod}
+        onClose={() => { if (!isDeleting) setDeletingPeriod(null); }}
+        onConfirm={deleteDraftPeriod}
+        title="Hapus Periode Penggajian?"
+        message={'Slip draf pada “' + (deletingPeriod?.period_name ?? '') +
+          '” akan dihapus dari daftar. Komisi yang terkait dapat dimasukkan ke periode baru.'}
+        variant="danger"
+        isLoading={isDeleting}
+      />
 
       {/* Confirmation Modal */}
       <ConfirmModal

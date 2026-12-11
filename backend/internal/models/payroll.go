@@ -37,6 +37,7 @@ type PayrollPeriod struct {
 
 	// Aggregates for the period list. They are computed from the preloaded Records instead of
 	// being stored, so they can never drift from the slips they summarise.
+	CanDelete    bool    `gorm:"-" json:"can_delete"`
 	RecordsCount int     `gorm:"-" json:"records_count"`
 	TotalPayout  float64 `gorm:"-" json:"total_payout"`
 }
@@ -47,10 +48,14 @@ func (p *PayrollPeriod) AfterFind(*gorm.DB) error {
 	if p.Records == nil {
 		return nil
 	}
+	p.CanDelete = !p.IsClosed
 	p.RecordsCount = len(p.Records)
 	var total float64
 	for _, r := range p.Records {
 		total += r.NetSalary
+		if r.Status != "DRAFT" {
+			p.CanDelete = false
+		}
 	}
 	p.TotalPayout = total
 	return nil

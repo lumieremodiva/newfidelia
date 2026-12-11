@@ -18,6 +18,11 @@ export const customerService = {
     return Array.isArray(response.data) ? response.data : [];
   },
 
+  updateTierDiscount: async (id: string, percent: number): Promise<MembershipTier> => {
+    const response = await apiClient.patch<MembershipTier>('/membership-tiers/' + id + '/discount', { discount_percentage: percent });
+    return response.data;
+  },
+
   createCustomer: async (customer: Omit<Customer, 'id' | 'created_at' | 'updated_at'>): Promise<Customer> => {
     const response = await apiClient.post<Customer>('/customers', customer);
     return response.data;

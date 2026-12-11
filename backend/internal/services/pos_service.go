@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/fidelia/pos-backend/internal/models"
 	"github.com/fidelia/pos-backend/internal/money"
 	"github.com/fidelia/pos-backend/internal/repository"
+	"github.com/fidelia/pos-backend/internal/timeutil"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -469,7 +471,8 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 		}
 		invoiceNo := trans.InvoiceNo
 
-		earnedDate := time.Now().Format("2006-01-02")
+		earnedDate := timeutil.DateKey(trans.CreatedAt)
+		basketNet := calc.Subtotal - calc.ItemDiscountTotal
 
 		// C. Line items, BOM deduction and commissions.
 		for i := range resolved {
@@ -514,30 +517,19 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 					}
 				}
 
-				// Service commission, computed from the server side discounted subtotal.
-				var totalItemCommission float64
-				if service.CommissionValue > 0 {
-					if strings.EqualFold(strings.TrimSpace(service.CommissionType), "PERCENT") {
-						totalItemCommission = money.PercentOf(evalItem.Subtotal, service.CommissionValue)
-					} else {
-						totalItemCommission = roundMoney(service.CommissionValue * float64(item.Qty))
-					}
-					totalItemCommission = roundMoney(totalItemCommission)
+				totalItemCommission := money.ServiceCommission(evalItem.Subtotal, basketNet, calc.BillDiscountTotal)
+				staff := item.NormalizedStaff
+				slices.SortFunc(staff, func(a, b StaffAssignmentInput) int {
+					return strings.Compare(a.EmployeeID.String(), b.EmployeeID.String())
+				})
+				weights := make([]float64, len(staff))
+				for i := range staff {
+					staff[i].CommissionSplitPercent = money.RoundRate(staff[i].CommissionSplitPercent, 2)
+					weights[i] = staff[i].CommissionSplitPercent
 				}
-				if totalItemCommission <= 0 {
-					break
-				}
-
-				remaining := totalItemCommission
-				for idx, staffInput := range item.NormalizedStaff {
-					var staffCommission float64
-					if idx == len(item.NormalizedStaff)-1 {
-						// Last one absorbs the rounding remainder so the ledger stays exact.
-						staffCommission = roundMoney(remaining)
-					} else {
-						staffCommission = money.AllocatePercent(totalItemCommission, staffInput.CommissionSplitPercent)
-						remaining -= staffCommission
-					}
+				shares := money.SplitServiceCommission(totalItemCommission, weights)
+				for idx, staffInput := range staff {
+					staffCommission := shares[idx]
 
 					itemStaff := models.TransactionItemStaff{
 						TransactionItemID:      txItem.ID,
@@ -548,6 +540,10 @@ func (s *posService) Checkout(cashierUserID uuid.UUID, req CheckoutRequest) (*mo
 					}
 					if err := tx.Create(&itemStaff).Error; err != nil {
 						return fmt.Errorf("failed to save item staff: %w", err)
+					}
+
+					if staffCommission <= 0 {
+						continue
 					}
 
 					commRecord := models.Commission{

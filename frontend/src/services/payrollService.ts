@@ -33,6 +33,10 @@ export const payrollService = {
     await apiClient.delete(`/payroll/components/${id}`);
   },
 
+  deletePeriod: async (id: string): Promise<void> => {
+    await apiClient.delete('/payroll/periods/' + id);
+  },
+
   getPeriods: async (): Promise<PayrollPeriod[]> => {
     const response = await apiClient.get<PayrollPeriod[]>('/payroll/periods');
     return Array.isArray(response.data) ? response.data : [];

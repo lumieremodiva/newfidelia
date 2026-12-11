@@ -570,6 +570,8 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 		{Name: "Silver", MinSpend: 1000000, DiscountPercentage: 5, PointMultiplier: 1.2},
 		{Name: "Gold", MinSpend: 3000000, DiscountPercentage: 10, PointMultiplier: 1.5},
 		{Name: "Platinum", MinSpend: 5000000, DiscountPercentage: 15, PointMultiplier: 2.0},
+		{Name: "Family", PointMultiplier: 1.0},
+		{Name: "Karyawan", PointMultiplier: 1.0},
 	}
 	for _, t := range tiers {
 		var count int64

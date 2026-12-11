@@ -23,6 +23,7 @@ type CustomerService interface {
 	GetTierByID(id uuid.UUID) (*models.MembershipTier, error)
 	CreateTier(tier *models.MembershipTier) (*models.MembershipTier, error)
 	UpdateTier(tier *models.MembershipTier) (*models.MembershipTier, error)
+	UpdateTierDiscount(id uuid.UUID, percent float64) (*models.MembershipTier, error)
 	DeleteTier(id uuid.UUID) error
 }
 
@@ -152,6 +153,10 @@ func (s *customerService) UpdateTier(tier *models.MembershipTier) (*models.Membe
 		return nil, err
 	}
 	return tier, nil
+}
+
+func (s *customerService) UpdateTierDiscount(id uuid.UUID, percent float64) (*models.MembershipTier, error) {
+	return s.custRepo.UpdateTierDiscount(id, percent)
 }
 
 func (s *customerService) DeleteTier(id uuid.UUID) error {

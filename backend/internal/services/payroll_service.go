@@ -41,6 +41,7 @@ type PayrollService interface {
 	GetAllPeriods() ([]models.PayrollPeriod, error)
 	GetPeriodByID(id uuid.UUID) (*models.PayrollPeriod, error)
 	GeneratePayrollPeriod(adminUserID uuid.UUID, req GeneratePayrollRequest) (*models.PayrollPeriod, error)
+	DeletePeriod(id uuid.UUID) error
 	UpdateRecordStatus(recordID uuid.UUID, status string) error
 	GetRecordByID(recordID uuid.UUID) (*models.PayrollRecord, error)
 	// GetPeriodRecords lists the payslips of one period (used by the payroll screen).
@@ -179,11 +180,18 @@ func (s *payrollService) GeneratePayrollPeriod(adminUserID uuid.UUID, req Genera
 	// 4. Process each employee in transaction (the period header is created inside it too, so a
 	// failure cannot leave an empty period behind).
 	err = db.Transaction(func(tx *gorm.DB) error {
+		excluded, err := repository.PayrollExcludedEmployees(tx)
+		if err != nil {
+			return fmt.Errorf("gagal memuat peran karyawan: %w", err)
+		}
 		if err := tx.Create(period).Error; err != nil {
 			return fmt.Errorf("failed to create payroll period: %w", err)
 		}
 
 		for _, emp := range employees {
+			if excluded[emp.ID] {
+				continue
+			}
 			baseSalary := roundMoney(emp.BaseSalary)
 
 			// A. Calculate Commissions for the period
@@ -483,6 +491,10 @@ func (s *payrollService) GeneratePayrollPeriod(adminUserID uuid.UUID, req Genera
 	}
 
 	return s.payRepo.FindPeriodByID(period.ID)
+}
+
+func (s *payrollService) DeletePeriod(id uuid.UUID) error {
+	return s.payRepo.DeletePeriod(id)
 }
 
 func (s *payrollService) UpdateRecordStatus(recordID uuid.UUID, status string) error {

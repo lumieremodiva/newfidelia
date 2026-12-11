@@ -28,6 +28,7 @@ export interface PayrollPeriod {
   start_date: string;
   end_date: string;
   is_closed: boolean;
+  can_delete?: boolean;
   processed_at?: string;
   processed_by?: string;
   total_payout?: number;
