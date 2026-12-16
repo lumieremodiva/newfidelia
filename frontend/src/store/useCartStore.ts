@@ -86,7 +86,7 @@ const initialTab: OrderTab = {
   selectedCustomer: null,
   guestCustomer: null,
   appliedDiscountRule: null,
-  skipDiscounts: false,
+  skipDiscounts: true,
   summary: { ...initialSummary },
   createdAt: Date.now()
 };
@@ -98,7 +98,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   selectedCustomer: null,
   guestCustomer: null,
   appliedDiscountRule: null,
-  skipDiscounts: false,
+  skipDiscounts: true,
   summary: initialSummary,
 
   createTab: (name?: string) => {
@@ -113,7 +113,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: null,
       guestCustomer: null,
       appliedDiscountRule: null,
-      skipDiscounts: false,
+      skipDiscounts: true,
       summary: { ...initialSummary },
       createdAt: Date.now()
     };
@@ -125,7 +125,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: null,
       guestCustomer: null,
       appliedDiscountRule: null,
-      skipDiscounts: false,
+      skipDiscounts: true,
       summary: { ...initialSummary }
     });
 
@@ -143,7 +143,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: target.selectedCustomer,
       guestCustomer: target.guestCustomer,
       appliedDiscountRule: target.appliedDiscountRule,
-      skipDiscounts: target.skipDiscounts ?? false,
+      skipDiscounts: target.skipDiscounts ?? true,
       summary: target.summary
     });
   },
@@ -160,7 +160,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         selectedCustomer: null,
         guestCustomer: null,
         appliedDiscountRule: null,
-        skipDiscounts: false,
+        skipDiscounts: true,
         summary: { ...initialSummary },
         createdAt: Date.now()
       };
@@ -171,7 +171,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         selectedCustomer: null,
         guestCustomer: null,
         appliedDiscountRule: null,
-        skipDiscounts: false,
+        skipDiscounts: true,
         summary: { ...initialSummary }
       });
       return;
@@ -193,7 +193,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: nextActiveTab.selectedCustomer,
       guestCustomer: nextActiveTab.guestCustomer,
       appliedDiscountRule: nextActiveTab.appliedDiscountRule,
-      skipDiscounts: nextActiveTab.skipDiscounts ?? false,
+      skipDiscounts: nextActiveTab.skipDiscounts ?? true,
       summary: nextActiveTab.summary
     });
   },
@@ -462,7 +462,7 @@ export const useCartStore = create<CartState>((set, get) => ({
           selectedCustomer: null,
           guestCustomer: null,
           appliedDiscountRule: null,
-          skipDiscounts: false,
+          skipDiscounts: true,
           summary: { ...initialSummary }
         };
       }
@@ -474,7 +474,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       selectedCustomer: null,
       guestCustomer: null,
       appliedDiscountRule: null,
-      skipDiscounts: false,
+      skipDiscounts: true,
       summary: { ...initialSummary },
       tabs: updatedTabs
     });
