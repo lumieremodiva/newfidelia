@@ -943,9 +943,10 @@ func seedPaymentMethods(db *gorm.DB) {
 
 	// Insert-only: an existing payment method is owned by the administrator (MDR rate, active
 	// flag, account number...). Overwriting it on every restart silently reverted their edits.
+	// Unscoped: a soft-deleted default was deleted on purpose by the admin — never resurrect it.
 	for _, pm := range defaultMethods {
 		var existing models.PaymentMethod
-		if err := db.Where("code = ?", pm.Code).First(&existing).Error; err != nil {
+		if err := db.Unscoped().Where("code = ?", pm.Code).First(&existing).Error; err != nil {
 			pm.ID = uuid.New()
 			db.Create(&pm)
 		}
@@ -968,9 +969,10 @@ func seedDefaultCharges(db *gorm.DB) {
 	}
 
 	// Insert-only, same reasoning as the payment methods: the PPN rate belongs to the admin.
+	// Unscoped: once the admin deletes PPN_11, it must stay deleted across restarts.
 	for _, ch := range defaultCharges {
 		var existing models.AdditionalCharge
-		if err := db.Where("code = ?", ch.Code).First(&existing).Error; err != nil {
+		if err := db.Unscoped().Where("code = ?", ch.Code).First(&existing).Error; err != nil {
 			ch.ID = uuid.New()
 			db.Create(&ch)
 		}
