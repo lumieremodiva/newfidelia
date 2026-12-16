@@ -30,15 +30,15 @@ export const categoryService = {
   },
 
   /**
-   * Deletes every category. Services and products attached to a category are detached
+   * Deletes selected categories. Services and products attached to a category are detached
    * (their data is kept) before the category rows are removed.
    */
-  deleteAllCategories: async (): Promise<{
+  deleteSelectedCategories: async (ids: string[]): Promise<{
     deleted: number;
     detachedServices: number;
     detachedProducts: number;
   }> => {
-    const response = await apiClient.delete<any>('/categories/all');
+    const response = await apiClient.post<any>('/categories/bulk-delete', { ids });
     const data = response.data?.data || response.data || {};
     return {
       deleted: Number(data.deleted || 0),

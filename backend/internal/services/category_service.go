@@ -26,7 +26,7 @@ type CategoryService interface {
 	// DeleteAllCategories deletes every category. Services and products that still reference
 	// a category are detached (not deleted), so no catalogue or sales data is lost. Returns
 	// the number of categories deleted and items detached.
-	DeleteAllCategories() (categories int64, services int64, products int64, err error)
+	DeleteAllCategories(ids ...uuid.UUID) (categories int64, services int64, products int64, err error)
 	AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error
 	RemoveItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error
 }
@@ -136,8 +136,8 @@ func (s *categoryService) DeleteCategory(id uuid.UUID) (bool, error) {
 	return true, s.repo.DeletePermanently(id)
 }
 
-func (s *categoryService) DeleteAllCategories() (int64, int64, int64, error) {
-	return s.repo.DeleteAllDetaching()
+func (s *categoryService) DeleteAllCategories(ids ...uuid.UUID) (int64, int64, int64, error) {
+	return s.repo.DeleteAllDetaching(ids...)
 }
 
 func (s *categoryService) AddItem(categoryID uuid.UUID, itemType string, itemID uuid.UUID) error {

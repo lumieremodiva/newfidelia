@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
+import BulkSelectActions, { useBulkSelection } from '../../components/ui/BulkSelectActions';
 import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
 import ConfirmModal from '../../components/ui/ConfirmModal';
@@ -237,25 +238,28 @@ export const CategoriesPage: React.FC = () => {
     }
   };
 
-  const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
+  const selection = useBulkSelection(categories);
+  const canBulkDelete = hasAnyPermission(['category:delete', 'service:delete', 'service:manage']);
+  const showSelection = canBulkDelete && selection.selecting;
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
-  const executeDeleteAllCategories = async () => {
+  const executeBulkDelete = async () => {
+    if (!canBulkDelete || isBulkDeleting || selection.ids.length === 0) return;
+    setIsBulkDeleting(true);
     try {
-      const result = await categoryService.deleteAllCategories();
-      const detached = result.detachedServices + result.detachedProducts;
+      const { deleted, detachedServices, detachedProducts } = await categoryService.deleteSelectedCategories(selection.ids);
       toast.success(
         'Kategori Dihapus',
-        result.deleted > 0
-          ? `${result.deleted} kategori dihapus.` +
-              (detached > 0
-                ? ` ${result.detachedServices} layanan dan ${result.detachedProducts} produk dilepas dari kategori (datanya tidak dihapus).`
-                : '')
-          : 'Tidak ada kategori yang bisa dihapus.'
+        `${deleted} kategori dihapus. ${detachedServices} layanan dan ${detachedProducts} produk dilepas dari kategori.`
       );
-      setIsDeleteAllConfirmOpen(false);
-      fetchCategories();
-    } catch (err: any) {
-      toast.error('Gagal Menghapus Semua', err.message || 'Terjadi kesalahan saat menghapus semua kategori.');
+      setIsBulkDeleteOpen(false);
+      selection.reset();
+      await fetchCategories();
+    } catch (err) {
+      toast.error('Gagal Menghapus', err instanceof Error ? err.message : 'Terjadi kesalahan saat menghapus kategori.');
+    } finally {
+      setIsBulkDeleting(false);
     }
   };
 
@@ -502,16 +506,6 @@ export const CategoriesPage: React.FC = () => {
             canImport={hasAnyPermission(['service:create', 'service:update', 'service:delete', 'service:manage'])}
             onImported={fetchCategories}
           />
-          {hasAnyPermission(['service:delete', 'service:manage']) && categories.length > 0 && (
-            <Button
-              variant="danger"
-              leftIcon={<Trash2 className="w-4 h-4" />}
-              onClick={() => setIsDeleteAllConfirmOpen(true)}
-              className="font-bold shadow-md text-xs"
-            >
-              Hapus Semua
-            </Button>
-          )}
           {hasAnyPermission(['service:create', 'service:update', 'service:delete']) && (
             <Button
               variant="primary"
@@ -565,9 +559,9 @@ export const CategoriesPage: React.FC = () => {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
         {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative flex-1 sm:min-w-40 max-w-md">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -578,43 +572,56 @@ export const CategoriesPage: React.FC = () => {
           />
         </div>
 
-        {/* Type Segmented Filter */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setSelectedTypeFilter('ALL')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-              selectedTypeFilter === 'ALL'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            Semua ({categories.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedTypeFilter('SERVICE')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-              selectedTypeFilter === 'SERVICE'
-                ? 'bg-white text-brand-600 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <Scissors className="w-3.5 h-3.5" />
-            Layanan ({serviceCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedTypeFilter('PRODUCT')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-              selectedTypeFilter === 'PRODUCT'
-                ? 'bg-white text-purple-600 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <Package className="w-3.5 h-3.5" />
-            Produk ({productCount})
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canBulkDelete && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <BulkSelectActions
+                controlClassName="h-7 px-3 font-bold"
+                selection={selection}
+                total={categories.length}
+                onDelete={() => setIsBulkDeleteOpen(true)}
+                disabled={isLoading || isBulkDeleting}
+              />
+            </div>
+          )}
+          {/* Type Segmented Filter */}
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setSelectedTypeFilter('ALL')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                selectedTypeFilter === 'ALL'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Semua ({categories.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedTypeFilter('SERVICE')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                selectedTypeFilter === 'SERVICE'
+                  ? 'bg-white text-brand-600 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              Layanan ({serviceCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedTypeFilter('PRODUCT')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                selectedTypeFilter === 'PRODUCT'
+                  ? 'bg-white text-purple-600 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <Package className="w-3.5 h-3.5" />
+              Produk ({productCount})
+            </button>
+          </div>
         </div>
       </div>
 
@@ -624,6 +631,7 @@ export const CategoriesPage: React.FC = () => {
           <Table>
             <TableHeader>
               <TableRow className="bg-slate-50/80 text-xs">
+                {showSelection && <TableHead className="w-10"><span className="sr-only">Pilih kategori</span></TableHead>}
                 <TableHead className="font-bold">Nama Kategori</TableHead>
                 <TableHead className="font-bold">Tipe</TableHead>
                 <TableHead className="font-bold">Jumlah Item Terhubung</TableHead>
@@ -636,14 +644,14 @@ export const CategoriesPage: React.FC = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={showSelection ? 8 : 7} className="text-center py-12 text-slate-400">
                     <div className="inline-block w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mb-2" />
                     <p className="text-xs">Memuat data kategori...</p>
                   </TableCell>
                 </TableRow>
               ) : filteredCategories.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-slate-400">
+                  <TableCell colSpan={showSelection ? 8 : 7} className="text-center py-12 text-slate-400">
                     <Tag className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                     <p className="text-sm font-semibold text-slate-600">Tidak ada kategori ditemukan</p>
                     <p className="text-xs text-slate-400 mt-0.5">Coba ubah kata kunci pencarian atau filter tipe.</p>
@@ -654,6 +662,18 @@ export const CategoriesPage: React.FC = () => {
                   const itemCount = cat.item_count || 0;
                   return (
                     <TableRow key={cat.id} className="hover:bg-slate-50/60 transition-colors text-xs">
+                      {showSelection && (
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih ${cat.name}`}
+                            checked={selection.ids.includes(cat.id)}
+                            onChange={() => selection.toggle(cat.id)}
+                            disabled={isBulkDeleting}
+                            className="h-4 w-4 accent-brand-600"
+                          />
+                        </TableCell>
+                      )}
                       <TableCell>
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs border border-slate-200 shrink-0">
@@ -1316,14 +1336,16 @@ export const CategoriesPage: React.FC = () => {
         variant="danger"
       />
 
-      {/* Modal Afirmasi Hapus Semua Kategori */}
       <ConfirmModal
-        isOpen={isDeleteAllConfirmOpen}
-        onClose={() => setIsDeleteAllConfirmOpen(false)}
-        onConfirm={executeDeleteAllCategories}
-        title="Konfirmasi Hapus Semua Kategori"
-        message="Semua kategori akan dihapus. Layanan dan produk yang masih menempel otomatis dilepas dari kategorinya — datanya TIDAK ikut terhapus dan bisa dikategorikan ulang kapan saja."
-        confirmText="Ya, Hapus Semua Kategori"
+        isOpen={isBulkDeleteOpen}
+        onClose={() => {
+          if (!isBulkDeleting) setIsBulkDeleteOpen(false);
+        }}
+        onConfirm={executeBulkDelete}
+        isLoading={isBulkDeleting}
+        title="Hapus Kategori Terpilih"
+        message={`Hapus ${selection.ids.length} kategori terpilih? Layanan dan produk yang terhubung akan dilepas dari kategori dan tetap tersedia.`}
+        confirmText="Ya, Hapus"
         variant="danger"
       />
 

@@ -263,6 +263,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 				categories.PUT("/:id", middleware.RequireAnyPermission("category:update", "service:update", "service:manage"), catHandler.Update)
 				categories.DELETE("/:id", middleware.RequireAnyPermission("category:delete", "service:delete", "service:manage"), catHandler.Delete)
 				categories.DELETE("/all", middleware.RequireAnyPermission("category:delete", "service:delete", "service:manage"), catHandler.DeleteAll)
+				categories.POST("/bulk-delete", middleware.RequireAnyPermission("category:delete", "service:delete", "service:manage"), catHandler.DeleteSelected)
 				categories.POST("/:id/items", middleware.RequireAnyPermission("category:update", "service:update", "service:manage"), catHandler.AddItem)
 				categories.DELETE("/:id/items/:itemId", middleware.RequireAnyPermission("category:update", "service:update", "service:manage"), catHandler.RemoveItem)
 			}
@@ -283,6 +284,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 				srvGroup.GET("", srvHandler.GetAllServices)
 				srvGroup.GET("/:id", srvHandler.GetServiceByID)
 				srvGroup.DELETE("/all", middleware.RequireAnyPermission("service:delete", "service:manage"), srvHandler.DeleteAll)
+				srvGroup.POST("/bulk-delete", middleware.RequireAnyPermission("service:delete", "service:manage"), srvHandler.DeleteSelected)
 				srvGroup.POST("", middleware.RequireAnyPermission("service:create", "service:manage"), srvHandler.CreateService)
 				srvGroup.PUT("/:id", middleware.RequireAnyPermission("service:update", "service:manage"), srvHandler.UpdateService)
 				srvGroup.DELETE("/:id", middleware.RequireAnyPermission("service:delete", "service:manage"), srvHandler.DeleteService)

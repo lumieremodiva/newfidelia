@@ -111,7 +111,22 @@ func (h *CategoryHandler) Delete(c *gin.Context) {
 // DeleteAll removes every category. Services and products attached to them are detached
 // first, so the salon never loses catalogue data just because it cleans up its categories.
 func (h *CategoryHandler) DeleteAll(c *gin.Context) {
-	categories, detachedServices, detachedProducts, err := h.service.DeleteAllCategories()
+	h.deleteCategories(c, nil)
+}
+
+func (h *CategoryHandler) DeleteSelected(c *gin.Context) {
+	var req struct {
+		IDs []uuid.UUID `json:"ids" binding:"required,min=1"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "Pilih minimal satu kategori dengan ID yang valid")
+		return
+	}
+	h.deleteCategories(c, req.IDs)
+}
+
+func (h *CategoryHandler) deleteCategories(c *gin.Context, ids []uuid.UUID) {
+	categories, detachedServices, detachedProducts, err := h.service.DeleteAllCategories(ids...)
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, "Gagal menghapus semua kategori: "+err.Error())
 		return

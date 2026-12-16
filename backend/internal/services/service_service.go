@@ -19,7 +19,7 @@ type ServiceService interface {
 	DeleteService(id uuid.UUID) (bool, error)
 	// DeleteAllServices deactivates every active service (history stays intact) and
 	// reports how many were deactivated.
-	DeleteAllServices() (int64, error)
+	DeleteAllServices(ids ...uuid.UUID) (int64, error)
 
 	// BOM Recipe Management
 	SetServiceRecipes(serviceID uuid.UUID, recipes []models.ServiceRecipe) ([]models.ServiceRecipe, error)
@@ -83,8 +83,8 @@ func (s *serviceService) DeleteService(id uuid.UUID) (bool, error) {
 	return true, s.srvRepo.DeletePermanently(id)
 }
 
-func (s *serviceService) DeleteAllServices() (int64, error) {
-	return s.srvRepo.DeleteAll()
+func (s *serviceService) DeleteAllServices(ids ...uuid.UUID) (int64, error) {
+	return s.srvRepo.DeleteAll(ids...)
 }
 
 func (s *serviceService) SetServiceRecipes(serviceID uuid.UUID, recipes []models.ServiceRecipe) ([]models.ServiceRecipe, error) {

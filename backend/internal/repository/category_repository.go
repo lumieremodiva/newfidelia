@@ -26,7 +26,7 @@ type CategoryRepository interface {
 	// category are detached first (category_id = NULL, category = '') so catalogue data and
 	// sales history survive; only the category rows are removed. Returns how many categories
 	// were deleted and how many services/products were detached.
-	DeleteAllDetaching() (categories int64, services int64, products int64, err error)
+	DeleteAllDetaching(selectedIDs ...uuid.UUID) (categories int64, services int64, products int64, err error)
 	// CountItems counts the services and products attached to this category.
 	CountItems(categoryID uuid.UUID) (int64, error)
 	// DeletePermanently removes the row (used only when the category is empty).
@@ -86,11 +86,15 @@ func (r *categoryRepository) Delete(id uuid.UUID) error {
 	return r.db.Delete(&models.Category{}, "id = ?", id).Error
 }
 
-func (r *categoryRepository) DeleteAllDetaching() (int64, int64, int64, error) {
+func (r *categoryRepository) DeleteAllDetaching(selectedIDs ...uuid.UUID) (int64, int64, int64, error) {
 	var categories, services, products int64
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		var ids []uuid.UUID
-		if err := tx.Model(&models.Category{}).Pluck("id", &ids).Error; err != nil {
+		query := tx.Model(&models.Category{})
+		if len(selectedIDs) > 0 {
+			query = query.Where("id IN ?", selectedIDs)
+		}
+		if err := query.Pluck("id", &ids).Error; err != nil {
 			return err
 		}
 		if len(ids) == 0 {
@@ -116,7 +120,7 @@ func (r *categoryRepository) DeleteAllDetaching() (int64, int64, int64, error) {
 		products = resProd.RowsAffected
 
 		// Soft delete keeps the rows recoverable while every query stops returning them.
-		resCat := tx.Where("1 = 1").Delete(&models.Category{})
+		resCat := tx.Where("id IN ?", ids).Delete(&models.Category{})
 		if resCat.Error != nil {
 			return resCat.Error
 		}

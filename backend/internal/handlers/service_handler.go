@@ -148,7 +148,22 @@ func (h *ServiceHandler) SetRecipes(c *gin.Context) {
 
 // DeleteAll deactivates every active service; sales history stays intact.
 func (h *ServiceHandler) DeleteAll(c *gin.Context) {
-	count, err := h.srvService.DeleteAllServices()
+	h.deactivateServices(c, nil)
+}
+
+func (h *ServiceHandler) DeleteSelected(c *gin.Context) {
+	var req struct {
+		IDs []uuid.UUID `json:"ids" binding:"required,min=1"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "Pilih minimal satu layanan dengan ID yang valid")
+		return
+	}
+	h.deactivateServices(c, req.IDs)
+}
+
+func (h *ServiceHandler) deactivateServices(c *gin.Context, ids []uuid.UUID) {
+	count, err := h.srvService.DeleteAllServices(ids...)
 	if err != nil {
 		ErrorResponse(c, http.StatusInternalServerError, err.Error())
 		return

@@ -21,6 +21,7 @@ import {
   PanelTopClose
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import BulkSelectActions, { useBulkSelection } from '../../components/ui/BulkSelectActions';
 import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
 import ConfirmModal from '../../components/ui/ConfirmModal';
@@ -364,21 +365,25 @@ export const ServicesPage: React.FC = () => {
     }
   };
 
-  const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
+  const selection = useBulkSelection(services);
+  const canBulkDelete = hasAnyPermission(['service:delete', 'service:manage']);
+  const showSelection = canBulkDelete && selection.selecting;
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
-  const executeDeleteAllServices = async () => {
+  const executeBulkDelete = async () => {
+    if (!canBulkDelete || isBulkDeleting || selection.ids.length === 0) return;
+    setIsBulkDeleting(true);
     try {
-      const count = await serviceService.deleteAllServices();
-      toast.success(
-        'Semua Layanan Dinonaktifkan',
-        count > 0
-          ? `${count} layanan berhasil dinonaktifkan. Riwayat penjualan tetap aman.`
-          : 'Tidak ada layanan aktif yang perlu dihapus.'
-      );
-      setIsDeleteAllConfirmOpen(false);
-      loadServicesData();
-    } catch (err: any) {
-      toast.error('Gagal Menghapus Semua Layanan', err.message || 'Terjadi kesalahan saat menghapus semua layanan.');
+      const count = await serviceService.deleteSelectedServices(selection.ids);
+      toast.success('Layanan Dinonaktifkan', `${count} layanan dinonaktifkan.`);
+      setIsBulkDeleteOpen(false);
+      selection.reset();
+      await loadServicesData();
+    } catch (err) {
+      toast.error('Gagal Menghapus', err instanceof Error ? err.message : 'Terjadi kesalahan saat menghapus layanan.');
+    } finally {
+      setIsBulkDeleting(false);
     }
   };
 
@@ -517,16 +522,6 @@ export const ServicesPage: React.FC = () => {
             canImport={hasAnyPermission(['service:create', 'service:update', 'service:delete', 'service:manage'])}
             onImported={loadServicesData}
           />
-          {hasAnyPermission(['service:delete', 'service:manage']) && services.length > 0 && (
-            <Button
-              variant="danger"
-              leftIcon={<Trash2 className="w-4 h-4" />}
-              onClick={() => setIsDeleteAllConfirmOpen(true)}
-              className="shadow-sm font-bold text-xs"
-            >
-              Hapus Semua
-            </Button>
-          )}
           <Button
             variant="primary"
             leftIcon={<Plus className="w-4 h-4" />}
@@ -539,8 +534,8 @@ export const ServicesPage: React.FC = () => {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="relative flex-1">
+      <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
+        <div className="relative flex-1 sm:min-w-40">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -551,16 +546,29 @@ export const ServicesPage: React.FC = () => {
           />
         </div>
 
-        {/* Dynamic Searchable Category Filter Dropdown */}
-        <div className="w-full sm:w-72">
-          <SearchableInfiniteSelect
-            placeholder="Semua Kategori Layanan"
-            searchPlaceholder="Cari kategori layanan..."
-            items={categoryFilterItems}
-            value={selectedCategoryFilter}
-            onChange={(val) => setSelectedCategoryFilter(val || 'ALL')}
-            multiple={false}
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          {canBulkDelete && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <BulkSelectActions
+                controlClassName="h-9 px-3 rounded-xl"
+                selection={selection}
+                total={services.length}
+                onDelete={() => setIsBulkDeleteOpen(true)}
+                disabled={isLoading || isBulkDeleting}
+              />
+            </div>
+          )}
+          {/* Dynamic Searchable Category Filter Dropdown */}
+          <div className="min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <SearchableInfiniteSelect
+              placeholder="Semua Kategori Layanan"
+              searchPlaceholder="Cari kategori layanan..."
+              items={categoryFilterItems}
+              value={selectedCategoryFilter}
+              onChange={(val) => setSelectedCategoryFilter(val || 'ALL')}
+              multiple={false}
+            />
+          </div>
         </div>
       </div>
 
@@ -569,6 +577,7 @@ export const ServicesPage: React.FC = () => {
         <Table>
           <TableHeader>
             <TableRow>
+              {showSelection && <TableHead className="w-10"><span className="sr-only">Pilih layanan</span></TableHead>}
               <TableHead>Nama Layanan</TableHead>
               <TableHead>Kategori</TableHead>
               <TableHead>Durasi</TableHead>
@@ -581,13 +590,13 @@ export const ServicesPage: React.FC = () => {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-10 text-xs text-slate-400">
+                <TableCell colSpan={showSelection ? 8 : 7} className="text-center py-10 text-xs text-slate-400">
                   Memuat data layanan...
                 </TableCell>
               </TableRow>
             ) : filteredServices.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-10 text-xs text-slate-400">
+                <TableCell colSpan={showSelection ? 8 : 7} className="text-center py-10 text-xs text-slate-400">
                   Tidak ada data layanan yang ditemukan.
                 </TableCell>
               </TableRow>
@@ -596,6 +605,18 @@ export const ServicesPage: React.FC = () => {
                 const ingredientCount = srv.recipes?.length || 0;
                 return (
                   <TableRow key={srv.id} className="hover:bg-slate-50/60 transition-colors">
+                    {showSelection && (
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${srv.name}`}
+                          checked={selection.ids.includes(srv.id)}
+                          onChange={() => selection.toggle(srv.id)}
+                          disabled={isBulkDeleting}
+                          className="h-4 w-4 accent-brand-600"
+                        />
+                      </TableCell>
+                    )}
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
@@ -1146,14 +1167,16 @@ export const ServicesPage: React.FC = () => {
         variant="danger"
       />
 
-      {/* Modal Afirmasi Hapus Semua Layanan */}
       <ConfirmModal
-        isOpen={isDeleteAllConfirmOpen}
-        onClose={() => setIsDeleteAllConfirmOpen(false)}
-        onConfirm={executeDeleteAllServices}
-        title="Konfirmasi Hapus Semua Layanan"
-        message={`Apakah Anda yakin ingin menghapus SEMUA layanan (${services.length} item)? Layanan yang sudah pernah dipakai transaksi hanya akan dinonaktifkan, sehingga riwayat penjualan tetap aman.`}
-        confirmText="Ya, Hapus Semua Layanan"
+        isOpen={isBulkDeleteOpen}
+        onClose={() => {
+          if (!isBulkDeleting) setIsBulkDeleteOpen(false);
+        }}
+        onConfirm={executeBulkDelete}
+        isLoading={isBulkDeleting}
+        title="Hapus Layanan Terpilih"
+        message={`Hapus ${selection.ids.length} layanan terpilih? Layanan akan dinonaktifkan agar riwayat transaksi tetap tersimpan.`}
+        confirmText="Ya, Hapus"
         variant="danger"
       />
 
