@@ -296,23 +296,9 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 				log.Printf("Failed to assign permissions to role %s: %v", rc.Slug, err)
 			}
 		} else {
-			// Update hierarchy level and sync system permissions
-			db.Model(&role).Updates(map[string]interface{}{
-				"name":            rc.Name,
-				"description":     rc.Description,
-				"hierarchy_level": rc.HierarchyLevel,
-			})
-			if rc.PermCodes == nil {
-				_ = db.Model(&role).Association("Permissions").Replace(allPerms)
-			} else {
-				var permsToAssign []models.Permission
-				for _, code := range rc.PermCodes {
-					if p, exists := permMap[code]; exists {
-						permsToAssign = append(permsToAssign, p)
-					}
-				}
-				_ = db.Model(&role).Association("Permissions").Replace(permsToAssign)
-			}
+			// Built-in roles already exist: leave them alone. Their name, hierarchy and
+			// permission matrix are editable by the administrator in the RBAC UI, so
+			// re-applying the defaults above on every boot silently wiped every edit.
 		}
 	}
 
@@ -327,9 +313,11 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 		{Name: "Front Office & Cashier"},
 		{Name: "Floor Manager / Supervisor"},
 	}
+	// Unscoped: a deleted position is soft-deleted, not missing. With the default scope the
+	// count saw 0 and every restart resurrected the defaults (14 zombie rows piled up in prod).
 	for _, pos := range positions {
 		var count int64
-		db.Model(&models.Position{}).Where("name = ?", pos.Name).Count(&count)
+		db.Unscoped().Model(&models.Position{}).Where("name = ?", pos.Name).Count(&count)
 		if count == 0 {
 			db.Create(&pos)
 		}
@@ -337,7 +325,7 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 
 	// 4. Seed Super Admin Employee & User
 	var adminEmployee models.Employee
-	err := db.Where("nik = ?", "EMP-SUPERADMIN").First(&adminEmployee).Error
+	err := db.Unscoped().Where("nik = ?", "EMP-SUPERADMIN").First(&adminEmployee).Error
 	if err == gorm.ErrRecordNotFound {
 		adminEmployee = models.Employee{
 			NIK:        "EMP-SUPERADMIN",
@@ -355,7 +343,8 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 	}
 
 	var adminUser models.User
-	err = db.Where("username = ?", cfg.SeedAdminUsername).First(&adminUser).Error
+	err = db.Unscoped().Where("username = ?", cfg.SeedAdminUsername).First(&adminUser).Error
+	adminCreated := false
 	if err == gorm.ErrRecordNotFound {
 		hashedPwd, _ := utils.HashPassword(cfg.SeedAdminPassword)
 		adminUser = models.User{
@@ -372,19 +361,23 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 		if err := db.Create(&adminUser).Error; err != nil {
 			log.Printf("Failed to create SuperAdmin user: %v", err)
 		} else {
+			adminCreated = true
 			// Never log the credential itself: container logs are shipped to aggregators and
 			// are readable by anyone with host access.
 			log.Printf("Created SuperAdmin user [%s]. The password came from SEED_SUPERADMIN_PASSWORD; change it after the first login.", cfg.SeedAdminUsername)
 		}
 	}
 
-	// Always ensure adminUser has super_admin role attached
-	var superAdminRole models.Role
-	if err := db.Where("slug = ?", "super_admin").First(&superAdminRole).Error; err == nil {
-		var roleCount int64
-		db.Table("user_roles").Where("user_id = ? AND role_id = ?", adminUser.ID, superAdminRole.ID).Count(&roleCount)
-		if roleCount == 0 {
-			db.Model(&adminUser).Association("Roles").Append(&superAdminRole)
+	// Attach super_admin only when the account is first created. Re-attaching on every boot
+	// undid the administrator's own RBAC decision (e.g. removing this role from the account).
+	if adminCreated {
+		var superAdminRole models.Role
+		if err := db.Where("slug = ?", "super_admin").First(&superAdminRole).Error; err == nil {
+			var roleCount int64
+			db.Table("user_roles").Where("user_id = ? AND role_id = ?", adminUser.ID, superAdminRole.ID).Count(&roleCount)
+			if roleCount == 0 {
+				db.Model(&adminUser).Association("Roles").Append(&superAdminRole)
+			}
 		}
 	}
 
@@ -588,9 +581,11 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 		{Name: "Kasbon / Pinjaman Karyawan", Type: "DEDUCTION", IsRecurring: false, DefaultAmount: 0, IsActive: true},
 		{Name: "Potongan Keterlambatan / Denda", Type: "DEDUCTION", IsRecurring: false, DefaultAmount: 50000, IsActive: true},
 	}
+	// Unscoped: PayrollComponent is soft-deleted; without it a deleted default looked missing
+	// and every restart inserted it again.
 	for _, c := range components {
 		var count int64
-		db.Model(&models.PayrollComponent{}).Where("name = ?", c.Name).Count(&count)
+		db.Unscoped().Model(&models.PayrollComponent{}).Where("name = ?", c.Name).Count(&count)
 		if count == 0 {
 			db.Create(&c)
 		}
@@ -788,7 +783,7 @@ func seedMasterData(db *gorm.DB) {
 
 	for _, u := range standardUnits {
 		var existingUnit models.Unit
-		if err := db.Where("code = ?", u.Code).First(&existingUnit).Error; err != nil {
+		if err := db.Unscoped().Where("code = ?", u.Code).First(&existingUnit).Error; err != nil {
 			db.Create(&u)
 		}
 	}
@@ -833,21 +828,13 @@ func seedMasterData(db *gorm.DB) {
 		},
 	}
 
+	// Insert-only with Unscoped: a soft-deleted formula component was deleted on purpose and
+	// stays deleted; an existing one belongs to the admin, so formula/nominal/is_active are
+	// never overwritten on boot (this used to revert every payroll edit after a restart).
 	for _, pc := range defaultPayrollComponents {
 		var existingPC models.PayrollComponent
-		if err := db.Where("name = ?", pc.Name).First(&existingPC).Error; err != nil {
+		if err := db.Unscoped().Where("name = ?", pc.Name).First(&existingPC).Error; err != nil {
 			db.Create(&pc)
-		} else {
-			// Update formula and parameters
-			db.Model(&existingPC).Updates(map[string]interface{}{
-				"name":             pc.Name,
-				"type":             pc.Type,
-				"calculation_type": pc.CalculationType,
-				"formula":          pc.Formula,
-				"description":      pc.Description,
-				"default_amount":   pc.DefaultAmount,
-				"is_active":        true,
-			})
 		}
 	}
 
