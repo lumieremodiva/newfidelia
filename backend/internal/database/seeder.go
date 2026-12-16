@@ -9,6 +9,7 @@ import (
 	"github.com/fidelia/pos-backend/internal/utils"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
@@ -558,20 +559,8 @@ func SeedDatabase(db *gorm.DB, cfg *config.Config) error {
 	}
 
 	// 5. Seed Membership Tiers
-	tiers := []models.MembershipTier{
-		{Name: "Bronze", MinSpend: 0, DiscountPercentage: 0, PointMultiplier: 1.0},
-		{Name: "Silver", MinSpend: 1000000, DiscountPercentage: 5, PointMultiplier: 1.2},
-		{Name: "Gold", MinSpend: 3000000, DiscountPercentage: 10, PointMultiplier: 1.5},
-		{Name: "Platinum", MinSpend: 5000000, DiscountPercentage: 15, PointMultiplier: 2.0},
-		{Name: "Family", PointMultiplier: 1.0},
-		{Name: "Karyawan", PointMultiplier: 1.0},
-	}
-	for _, t := range tiers {
-		var count int64
-		db.Model(&models.MembershipTier{}).Where("name = ?", t.Name).Count(&count)
-		if count == 0 {
-			db.Create(&t)
-		}
+	if err := seedMembershipTiers(db); err != nil {
+		return err
 	}
 
 	// 6. Seed Payroll Components
@@ -964,4 +953,46 @@ func seedDefaultCharges(db *gorm.DB) {
 			db.Create(&ch)
 		}
 	}
+}
+
+func seedMembershipTiers(db *gorm.DB) error {
+	tiers := []models.MembershipTier{
+		{Name: "Member", DiscountPercentage: 10, PointMultiplier: 1},
+		{Name: "MDF", DiscountPercentage: 10, PointMultiplier: 1},
+		{Name: "Karyawan", DiscountPercentage: 30, PointMultiplier: 1},
+		{Name: "Family", DiscountPercentage: 30, PointMultiplier: 1},
+	}
+	legacyNames := []string{"Bronze", "Silver", "Gold", "Platinum"}
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		var legacyIDs []uuid.UUID
+		if err := tx.Model(&models.MembershipTier{}).Where("name IN ?", legacyNames).Pluck("id", &legacyIDs).Error; err != nil {
+			return err
+		}
+
+		conflict := clause.OnConflict{Columns: []clause.Column{{Name: "name"}}, DoNothing: true}
+		if len(legacyIDs) > 0 {
+			conflict.DoNothing = false
+			conflict.DoUpdates = clause.Assignments(map[string]interface{}{
+				"discount_percentage": gorm.Expr("EXCLUDED.discount_percentage"),
+				"deleted_at":          nil,
+			})
+		}
+		if err := tx.Clauses(conflict).Create(&tiers).Error; err != nil {
+			return err
+		}
+		if len(legacyIDs) == 0 {
+			return nil
+		}
+
+		var member models.MembershipTier
+		if err := tx.Where("name = ?", "Member").First(&member).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Model(&models.Customer{}).Where("membership_tier_id IN ?", legacyIDs).
+			UpdateColumn("membership_tier_id", member.ID).Error; err != nil {
+			return err
+		}
+		return tx.Where("id IN ?", legacyIDs).Delete(&models.MembershipTier{}).Error
+	})
 }

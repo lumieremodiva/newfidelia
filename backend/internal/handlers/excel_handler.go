@@ -841,7 +841,7 @@ func memberColumns() []excelio.Column {
 		{Key: "name", Header: "Nama Member *", Width: 30, Note: "Nama lengkap pelanggan."},
 		{Key: "phone", Header: "No. Telepon *", Width: 18, Note: "Nomor unik pelanggan. Dipakai sebagai kunci pembaruan."},
 		{Key: "email", Header: "Email", Width: 26, Note: "Opsional."},
-		{Key: "tier", Header: "Tier", Width: 14, Note: "Nama tier yang sudah ada (Bronze/Silver/Gold/Platinum). Kosong = Bronze."},
+		{Key: "tier", Header: "Tier", Width: 14, Note: "Nama tier yang sudah ada, misalnya Member, MDF, Karyawan, atau Family."},
 		{Key: "deposit", Header: "Deposit", Width: 15, Note: "Hanya dipakai saat membuat member baru. Perubahan saldo setelahnya harus lewat menu Top-Up (agar ada jejak audit)."},
 		{Key: "notes", Header: "Catatan", Width: 40, Note: "Formula warna, alergi, preferensi (opsional)."},
 	}

@@ -9,7 +9,7 @@ import (
 
 type MembershipTier struct {
 	ID                 uuid.UUID      `gorm:"type:uuid;default:uuid_generate_v4();primaryKey" json:"id"`
-	Name               string         `gorm:"type:varchar(50);uniqueIndex;not null" json:"name"` // Bronze, Silver, Gold, Platinum
+	Name               string         `gorm:"type:varchar(50);uniqueIndex;not null" json:"name"`
 	MinSpend           float64        `gorm:"type:numeric(15,2);default:0" json:"min_spend"`
 	DiscountPercentage float64        `gorm:"type:numeric(5,2);default:0" json:"discount_percentage"`
 	PointMultiplier    float64        `gorm:"type:numeric(5,2);default:1.0" json:"point_multiplier"`

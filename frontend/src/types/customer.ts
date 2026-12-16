@@ -1,6 +1,6 @@
 export interface MembershipTier {
   id: string;
-  name: string; // 'Bronze', 'Silver', 'Gold', 'Platinum'
+  name: string;
   min_spend: number;
   discount_percentage: number;
   point_multiplier: number;

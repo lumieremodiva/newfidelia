@@ -207,6 +207,6 @@ func (r *customerRepository) FindTierByID(id uuid.UUID) (*models.MembershipTier,
 
 func (r *customerRepository) FindAllTiers() ([]models.MembershipTier, error) {
 	var list []models.MembershipTier
-	err := r.db.Order("min_spend ASC, CASE WHEN name = 'Bronze' THEN 0 ELSE 1 END, name ASC").Find(&list).Error
+	err := r.db.Order("CASE name WHEN 'Member' THEN 0 WHEN 'MDF' THEN 1 WHEN 'Karyawan' THEN 2 WHEN 'Family' THEN 3 ELSE 4 END, min_spend ASC, name ASC").Find(&list).Error
 	return list, err
 }

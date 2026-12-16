@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { validateMemberPhone } from '../../utils/memberPhone';
 import { customerService } from '../../services/customerService';
 import { Customer, MembershipTier } from '../../types';
 import {
@@ -69,22 +70,6 @@ const formatMemberDuration = (createdAt?: string): { joinedDateStr: string; dura
     return { joinedDateStr, durationStr: `${years} tahun` };
   }
   return { joinedDateStr, durationStr: `${years} thn ${remainingMonths} bln` };
-};
-
-// Phone validator for Indonesian 628 format
-const validateIndonesianPhone = (phoneNumber: string): { isValid: boolean; message: string } => {
-  const cleanPhone = phoneNumber.trim().replace(/[\s\-\(\)]/g, '');
-  if (!cleanPhone) {
-    // Nomor HP/WhatsApp tidak wajib: kosong dianggap valid.
-    return { isValid: true, message: '' };
-  }
-  if (cleanPhone && !/^628[0-9]{8,12}$/.test(cleanPhone)) {
-    return {
-      isValid: false,
-      message: 'Format nomor wajib diawali 628 (contoh: 6281234567890, 10-14 digit angka)'
-    };
-  }
-  return { isValid: true, message: '' };
 };
 
 export const CustomersPage: React.FC = () => {
@@ -198,16 +183,9 @@ export const CustomersPage: React.FC = () => {
     setIsDetailModalOpen(true);
   };
 
-  const handlePhoneChange = (val: string) => {
-    // Only allow numbers
-    const clean = val.replace(/[^0-9]/g, '');
-    setPhone(clean);
-    if (clean) {
-      const check = validateIndonesianPhone(clean);
-      setPhoneError(check.isValid ? '' : check.message);
-    } else {
-      setPhoneError('');
-    }
+  const handlePhoneChange = (value: string) => {
+    setPhone(value);
+    setPhoneError('');
   };
 
   const handleFormSubmitCustomer = (e: React.FormEvent) => {
@@ -217,10 +195,9 @@ export const CustomersPage: React.FC = () => {
       return;
     }
 
-    const phoneCheck = validateIndonesianPhone(phone);
-    if (!phoneCheck.isValid) {
-      setPhoneError(phoneCheck.message);
-      toast.error('Format Nomor HP Tidak Valid', phoneCheck.message);
+    const error = validateMemberPhone(phone);
+    if (error) {
+      setPhoneError(error);
       return;
     }
 
@@ -437,7 +414,7 @@ export const CustomersPage: React.FC = () => {
                     <TableCell>
                       <div className="flex items-center gap-1.5">
                         <Badge variant="brand" size="sm" className="font-bold">
-                          {c.membership_tier?.name || 'Bronze Member'}
+                          {c.membership_tier?.name || 'Non-member'}
                         </Badge>
                         {c.membership_tier?.discount_percentage ? (
                           <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">
@@ -551,7 +528,7 @@ export const CustomersPage: React.FC = () => {
                   <h3 className="text-sm font-extrabold text-white">{selectedCustDetail.name}</h3>
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="px-2 py-0.5 rounded-md bg-white/15 text-[11px] font-bold text-brand-200 border border-white/10">
-                      {selectedCustDetail.membership_tier?.name || 'Bronze Member'}
+                      {selectedCustDetail.membership_tier?.name || 'Non-member'}
                     </span>
                     <span className="text-[11px] text-brand-300">
                       • {formatMemberDuration(selectedCustDetail.created_at).durationStr}
@@ -652,7 +629,7 @@ export const CustomersPage: React.FC = () => {
         isOpen={isCustomerModalOpen}
         onClose={() => setIsCustomerModalOpen(false)}
         title={editingCustId ? 'Ubah Data Member' : 'Registrasi Member Baru'}
-        description="Pastikan data member dan nomor WhatsApp diawali format 628."
+        description="Nomor HP wajib diisi untuk registrasi member."
         size="md"
       >
         <form onSubmit={handleFormSubmitCustomer} className="space-y-4 text-xs">
@@ -667,15 +644,14 @@ export const CustomersPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Input
-                label="Nomor WhatsApp (Opsional, format 628 bila diisi)"
-                placeholder="6281234567890"
+                label="Nomor HP / WhatsApp *"
+                placeholder="081234567890"
                 value={phone}
                 onChange={(e) => handlePhoneChange(e.target.value)}
                 error={phoneError}
+                type="tel"
+                required
               />
-              <p className="text-[10px] text-slate-500 mt-1">
-                Contoh: <code className="text-brand-700 font-bold font-mono">6281234567890</code>
-              </p>
             </div>
 
             <Input
@@ -707,8 +683,8 @@ export const CustomersPage: React.FC = () => {
           </div>
 
           <Textarea
-            label="Formula Cat Rambut & Catatan Khusus"
-            placeholder="Contoh: Majirel 7.11 + Oxydant 20vol (1:1.5), alergi alkohol..."
+            label="Catatan"
+            placeholder="Tambahkan catatan member"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={3}

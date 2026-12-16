@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { validateMemberPhone } from '../../utils/memberPhone';
 import { Customer, MembershipTier } from '../../types';
 import {
   Search,
@@ -99,18 +100,9 @@ export const CustomerSelectModal: React.FC<CustomerSelectModalProps> = ({
     onClose();
   };
 
-  const handlePhoneChange = (val: string) => {
-    const clean = val.replace(/[^0-9]/g, '');
-    setPhone(clean);
-    if (clean) {
-      if (!/^628[0-9]{8,12}$/.test(clean)) {
-        setPhoneError('Nomor wajib diawali 628 (contoh: 6281234567890)');
-      } else {
-        setPhoneError('');
-      }
-    } else {
-      setPhoneError('');
-    }
+  const handlePhoneChange = (value: string) => {
+    setPhone(value);
+    setPhoneError('');
   };
 
   const handleCreateCustomer = async (e: React.FormEvent) => {
@@ -121,9 +113,9 @@ export const CustomerSelectModal: React.FC<CustomerSelectModalProps> = ({
     }
 
     const cleanPhone = phone.trim();
-    if (cleanPhone && !/^628[0-9]{8,12}$/.test(cleanPhone)) {
-      setPhoneError('Format nomor wajib diawali 628 (contoh: 6281234567890)');
-      toast.error('Format Nomor HP Tidak Valid', 'Nomor WhatsApp wajib diawali 628 (contoh: 6281234567890).');
+    const error = validateMemberPhone(cleanPhone);
+    if (error) {
+      setPhoneError(error);
       return;
     }
 
@@ -325,11 +317,12 @@ export const CustomerSelectModal: React.FC<CustomerSelectModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <Input
-                label="Nomor WhatsApp (Wajib 628) *"
-                placeholder="6281234567890"
+                label="Nomor HP / WhatsApp *"
+                placeholder="081234567890"
                 value={phone}
                 onChange={(e) => handlePhoneChange(e.target.value)}
                 error={phoneError}
+                type="tel"
                 required
               />
               <Input
@@ -371,8 +364,8 @@ export const CustomerSelectModal: React.FC<CustomerSelectModalProps> = ({
             </div>
 
             <Textarea
-              label="Catatan Preferensi / Formula Cat Rambut"
-              placeholder="Contoh: Alergi bleaching kuat, formula warna 7.11 cool ash..."
+              label="Catatan"
+              placeholder="Tambahkan catatan member"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}

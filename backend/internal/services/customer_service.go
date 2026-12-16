@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 
 	"github.com/fidelia/pos-backend/internal/models"
@@ -75,12 +76,55 @@ func (s *customerService) GetCustomerByID(id uuid.UUID) (*models.Customer, error
 	return s.custRepo.FindCustomerByID(id)
 }
 
-func (s *customerService) CreateCustomer(customer *models.Customer) (*models.Customer, error) {
-	if customer.Phone != "" {
-		existing, _ := s.custRepo.FindCustomerByPhone(customer.Phone)
-		if existing != nil {
-			return nil, errors.New("a customer with this phone number already exists")
+var memberPhonePattern = regexp.MustCompile(`^628[0-9]{8,12}$`)
+
+func normalizeMemberPhone(phone string) (string, error) {
+	phone = strings.NewReplacer(" ", "", "\t", "", "\n", "", "\r", "", "-", "", "(", "", ")", "").Replace(phone)
+	if phone == "" {
+		return "", errors.New("nomor HP member wajib diisi")
+	}
+	if strings.HasPrefix(phone, "08") {
+		phone = "62" + phone[1:]
+	} else {
+		phone = strings.TrimPrefix(phone, "+")
+	}
+	if !memberPhonePattern.MatchString(phone) {
+		return "", errors.New("masukkan nomor HP yang diawali 08, 628, atau +628")
+	}
+	return phone, nil
+}
+
+func (s *customerService) checkCustomerPhone(phone string, member bool, customerID uuid.UUID) error {
+	if phone == "" {
+		return nil
+	}
+	candidates := []string{phone}
+	if member {
+		candidates = append(candidates, "0"+phone[2:], "+"+phone)
+	}
+	for _, candidate := range candidates {
+		existing, err := s.custRepo.FindCustomerByPhone(candidate)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
 		}
+		if existing != nil && existing.ID != customerID {
+			return errors.New("nomor HP sudah digunakan pelanggan lain")
+		}
+	}
+	return nil
+}
+
+func (s *customerService) CreateCustomer(customer *models.Customer) (*models.Customer, error) {
+	member := customer.MembershipTierID != nil
+	if member {
+		phone, err := normalizeMemberPhone(customer.Phone)
+		if err != nil {
+			return nil, err
+		}
+		customer.Phone = phone
+	}
+	if err := s.checkCustomerPhone(customer.Phone, member, uuid.Nil); err != nil {
+		return nil, err
 	}
 	if err := s.custRepo.CreateCustomer(customer); err != nil {
 		return nil, err
@@ -89,16 +133,26 @@ func (s *customerService) CreateCustomer(customer *models.Customer) (*models.Cus
 }
 
 func (s *customerService) UpdateCustomer(id uuid.UUID, input CustomerUpdateInput) (*models.Customer, error) {
-	if input.Phone != nil {
-		phone := strings.TrimSpace(*input.Phone)
-		// Phone is optional: an empty value clears the number instead of erroring.
-		if phone != "" {
-			existing, err := s.custRepo.FindCustomerByPhone(phone)
-			if err == nil && existing != nil && existing.ID != id {
-				return nil, errors.New("a customer with this phone number already exists")
+	if input.Phone != nil || input.MembershipTierID != nil {
+		customer, err := s.custRepo.FindCustomerByID(id)
+		if err != nil {
+			return nil, err
+		}
+		member := input.MembershipTierID != nil || customer.MembershipTierID != nil
+		phone := customer.Phone
+		if input.Phone != nil {
+			phone = strings.TrimSpace(*input.Phone)
+		}
+		if member {
+			phone, err = normalizeMemberPhone(phone)
+			if err != nil {
+				return nil, err
 			}
 		}
-		*input.Phone = phone
+		if err := s.checkCustomerPhone(phone, member, id); err != nil {
+			return nil, err
+		}
+		input.Phone = &phone
 	}
 	if input.Name != nil && strings.TrimSpace(*input.Name) == "" {
 		return nil, errors.New("customer name cannot be empty")
