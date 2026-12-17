@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,6 +65,11 @@ func (h *POSHandler) Checkout(c *gin.Context) {
 }
 
 func (h *POSHandler) Void(c *gin.Context) {
+	if hasCashierRole(c) {
+		ErrorResponse(c, http.StatusForbidden, "Kasir tidak dapat membatalkan transaksi")
+		return
+	}
+
 	userID, exists := middleware.GetAuthUserID(c)
 	if !exists {
 		ErrorResponse(c, http.StatusUnauthorized, "Unauthorized")
@@ -101,11 +107,23 @@ func (h *POSHandler) GetByID(c *gin.Context) {
 		ErrorResponse(c, http.StatusNotFound, "Transaction not found")
 		return
 	}
+	if hasCashierRole(c) {
+		ownID, ok := middleware.GetAuthUserID(c)
+		if !ok || trans.CashierID != ownID || !cashierHistoryDateAllowed(timeutil.DateKey(trans.CreatedAt), timeutil.Now()) {
+			ErrorResponse(c, http.StatusNotFound, "Transaction not found")
+			return
+		}
+	}
 	SuccessResponse(c, trans)
 }
 
 // UpdateTransaction mengoreksi data pelengkap transaksi (catatan / identitas pelanggan).
 func (h *POSHandler) UpdateTransaction(c *gin.Context) {
+	if hasCashierRole(c) {
+		ErrorResponse(c, http.StatusForbidden, "Kasir tidak dapat mengedit transaksi")
+		return
+	}
+
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		ErrorResponse(c, http.StatusBadRequest, "ID transaksi tidak valid")
@@ -135,6 +153,13 @@ func (h *POSHandler) GetReceipt(c *gin.Context) {
 		ErrorResponse(c, http.StatusNotFound, "Receipt not found")
 		return
 	}
+	if hasCashierRole(c) {
+		ownID, ok := middleware.GetAuthUserID(c)
+		if !ok || receipt.Transaction.CashierID != ownID || !cashierHistoryDateAllowed(timeutil.DateKey(receipt.Transaction.CreatedAt), timeutil.Now()) {
+			ErrorResponse(c, http.StatusNotFound, "Transaction not found")
+			return
+		}
+	}
 	SuccessResponse(c, receipt)
 }
 
@@ -145,30 +170,29 @@ func (h *POSHandler) ListTransactions(c *gin.Context) {
 	status := c.Query("status")
 	search := strings.TrimSpace(c.Query("search"))
 
-	// If user is Cashier (not Super Admin or Manager), strictly restrict view to today's transactions only
-	rolesVal, exists := c.Get(middleware.CtxRolesKey)
-	if exists {
-		if roles, ok := rolesVal.([]string); ok {
-			isManagerOrAdmin := false
-			for _, r := range roles {
-				if r == "super_admin" || r == "manager" || r == "owner" || r == "sysadmin" {
-					isManagerOrAdmin = true
-					break
-				}
-			}
-			if !isManagerOrAdmin {
-				today := time.Now().Format("2006-01-02")
-				startDate = today
-				endDate = today
-			}
-		}
-	}
-
 	var cashierID *uuid.UUID
-	if cid := c.Query("cashier_id"); cid != "" {
-		if parsed, err := uuid.Parse(cid); err == nil {
-			cashierID = &parsed
+	if cid, err := uuid.Parse(c.Query("cashier_id")); err == nil {
+		cashierID = &cid
+	}
+	if hasCashierRole(c) {
+		ownID, ok := middleware.GetAuthUserID(c)
+		if !ok {
+			ErrorResponse(c, http.StatusUnauthorized, "Unauthorized")
+			return
 		}
+		cashierID = &ownID
+
+		now := timeutil.Now()
+		if startDate == "" && endDate == "" {
+			startDate, endDate = timeutil.DateKey(now), timeutil.DateKey(now)
+		}
+		if !cashierHistoryDateAllowed(startDate, now) || !cashierHistoryDateAllowed(endDate, now) || startDate > endDate {
+			ErrorResponse(c, http.StatusBadRequest, "Pilih periode dalam 30 hari terakhir, termasuk hari ini")
+			return
+		}
+	} else if !isManagerLevel(c) {
+		today := timeutil.TodayKey()
+		startDate, endDate = today, today
 	}
 
 	var customerID *uuid.UUID
@@ -212,15 +236,15 @@ func (h *POSHandler) GetClosingSummary(c *gin.Context) {
 		}
 	}
 
-	// Same scoping rule as ListTransactions: without a manager/admin level right, a cashier may
-	// only reconcile their OWN drawer for today. Previously the closing summary exposed the
-	// salon-wide revenue to anyone holding pos:history.
 	if !middleware.HasAnyPermission(c, "report:view", "pos:history") || !isManagerLevel(c) {
-		today := timeutil.TodayKey()
-		startDate = today
-		endDate = today
-		if ownID, ok := middleware.GetAuthUserID(c); ok {
-			cashierID = &ownID
+		ownID, ok := middleware.GetAuthUserID(c)
+		if !ok {
+			ErrorResponse(c, http.StatusUnauthorized, "Unauthorized")
+			return
+		}
+		cashierID = &ownID
+		if !hasCashierRole(c) || (startDate == "" && endDate == "") {
+			startDate, endDate = timeutil.TodayKey(), timeutil.TodayKey()
 		}
 	}
 
@@ -231,6 +255,18 @@ func (h *POSHandler) GetClosingSummary(c *gin.Context) {
 	}
 
 	SuccessResponse(c, summary)
+}
+
+func cashierHistoryDateAllowed(date string, now time.Time) bool {
+	_, valid := timeutil.ParseDateKey(date)
+	return valid && len(date) == 10 &&
+		date >= timeutil.DateKey(now.AddDate(0, 0, -29)) && date <= timeutil.DateKey(now)
+}
+
+func hasCashierRole(c *gin.Context) bool {
+	value, _ := c.Get(middleware.CtxRolesKey)
+	roles, _ := value.([]string)
+	return slices.Contains(roles, "cashier")
 }
 
 // isManagerLevel reports whether the caller holds a role that may look at salon-wide figures.

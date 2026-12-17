@@ -223,7 +223,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {/* History Transaksi */}
-        {!isEmployee && hasAnyPermission(['pos:history', 'pos:view', 'pos:access']) && (
+        {(!isEmployee || isCashier) && hasAnyPermission(['pos:history', 'pos:view', 'pos:access']) && (
           <NavLink
             to="/pos/history"
             className={({ isActive }) =>
@@ -243,7 +243,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {/* Closing Kasir / Rekap Shift */}
-        {!isEmployee && hasAnyPermission(['pos:history', 'pos:view', 'pos:access', 'report:view']) && (
+        {(!isEmployee || isCashier) && hasAnyPermission(['pos:history', 'pos:view', 'pos:access', 'report:view']) && (
           <NavLink
             to="/pos/closing"
             className={({ isActive }) =>

@@ -10,6 +10,7 @@ import Badge from '../../components/ui/Badge';
 import Input from '../../components/ui/Input';
 import { ReceiptModal } from '../../components/pos/ReceiptModal';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import {
   ArrowLeft,
@@ -77,6 +78,9 @@ export const TransactionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
+  const { isCashier, hasPermission } = useAuth();
+  const canVoid = !isCashier && hasPermission('pos:void');
+  const canEdit = !isCashier && (hasPermission('pos:void') || hasPermission('pos:manage'));
 
   const [transaction, setTransaction] = useState<Transaction | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -108,6 +112,7 @@ export const TransactionDetailPage: React.FC = () => {
   }, [loadTransaction]);
 
   const openEdit = () => {
+    if (!canEdit) return;
     if (!transaction) return;
     setEditForm({
       customer_name: transaction.customer_name || '',
@@ -137,7 +142,7 @@ export const TransactionDetailPage: React.FC = () => {
   };
 
   const handleVoid = async () => {
-    if (!transaction) return;
+    if (!canVoid || !transaction) return;
     setIsSaving(true);
     try {
       await posService.voidTransaction(transaction.id, voidReason.trim() || 'Dibatalkan dari detail transaksi');
@@ -206,24 +211,28 @@ export const TransactionDetailPage: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Pencil className="w-3.5 h-3.5" />}
-            onClick={openEdit}
-            disabled={isVoid}
-          >
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            leftIcon={<Ban className="w-3.5 h-3.5" />}
-            onClick={() => setIsVoidOpen(true)}
-            disabled={isVoid}
-          >
-            Void
-          </Button>
+          {canEdit && (
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Pencil className="w-3.5 h-3.5" />}
+              onClick={openEdit}
+              disabled={isVoid}
+            >
+              Edit
+            </Button>
+          )}
+          {canVoid && (
+            <Button
+              variant="danger"
+              size="sm"
+              leftIcon={<Ban className="w-3.5 h-3.5" />}
+              onClick={() => setIsVoidOpen(true)}
+              disabled={isVoid}
+            >
+              Void
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -410,10 +419,12 @@ export const TransactionDetailPage: React.FC = () => {
 
       {/* Edit modal */}
       <Modal
-        isOpen={isEditOpen}
+        isOpen={canEdit && isEditOpen}
         onClose={() => setIsEditOpen(false)}
         title={`Edit Transaksi ${transaction.invoice_no}`}
-        description="Hanya data pelengkap yang bisa dikoreksi. Nominal, item, dan komisi tidak dapat diubah — gunakan Void lalu buat transaksi baru bila perlu."
+        description={canVoid
+          ? "Hanya data pelengkap yang bisa dikoreksi. Gunakan Void lalu buat transaksi baru untuk mengoreksi nominal, item, atau komisi."
+          : "Hanya data pelengkap yang bisa dikoreksi, seperti identitas pelanggan dan catatan."}
       >
         <div className="space-y-3">
           <Input
@@ -450,7 +461,7 @@ export const TransactionDetailPage: React.FC = () => {
 
       {/* Void confirm */}
       <ConfirmModal
-        isOpen={isVoidOpen}
+        isOpen={canVoid && isVoidOpen}
         onClose={() => setIsVoidOpen(false)}
         onConfirm={handleVoid}
         title="Batalkan Transaksi (Void)"

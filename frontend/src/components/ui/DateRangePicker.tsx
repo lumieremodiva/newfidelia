@@ -32,6 +32,8 @@ interface DateRangePickerProps {
   placeholder?: string;
   className?: string;
   align?: 'left' | 'right';
+  minDate?: string;
+  maxDate?: string;
 }
 
 export const DateRangePicker: React.FC<DateRangePickerProps> = ({
@@ -40,6 +42,8 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   placeholder = 'Pilih rentang tanggal',
   className = '',
   align = 'right',
+  minDate,
+  maxDate,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [currentMonth, setCurrentMonth] = useState<Date>(() => {
@@ -83,7 +87,13 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     };
   }, [isOpen]);
 
+  const isDateDisabled = (day: Date) => {
+    const key = format(day, 'yyyy-MM-dd');
+    return Boolean((minDate && key < minDate) || (maxDate && key > maxDate));
+  };
+
   const handleDateClick = (day: Date) => {
+    if (isDateDisabled(day)) return;
     if (!rangeStart || (rangeStart && rangeEnd)) {
       // First click: select start date, clear end, waiting for 2nd click
       setRangeStart(day);
@@ -107,7 +117,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   };
 
   const handleQuickPreset = (type: 'today' | 'yesterday' | 'last7' | 'thisMonth') => {
-    const today = new Date();
+    const today = maxDate ? parseISO(maxDate) : new Date();
     let s = today;
     let e = today;
 
@@ -122,6 +132,9 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
       e = endOfMonth(today);
     }
 
+    if (minDate && format(s, 'yyyy-MM-dd') < minDate) s = parseISO(minDate);
+    if (maxDate && format(e, 'yyyy-MM-dd') > maxDate) e = parseISO(maxDate);
+    if (isBefore(e, s)) return;
     setRangeStart(s);
     setRangeEnd(e);
     setCurrentMonth(s);
@@ -196,6 +209,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     while (day <= endDateCal) {
       for (let i = 0; i < 7; i++) {
         const cloneDay = day;
+        const disabled = isDateDisabled(cloneDay);
         const isCurrentMonth = isSameMonth(cloneDay, monthStart);
         const isStart = rangeStart && isSameDay(cloneDay, rangeStart);
         const isEnd = (rangeEnd && isSameDay(cloneDay, rangeEnd)) || (!rangeEnd && hoverDate && isSameDay(cloneDay, hoverDate));
@@ -211,16 +225,18 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
         const isTodayDate = isSameDay(cloneDay, new Date());
 
         days.push(
-          <div
+          <button
+            type="button"
+            disabled={disabled}
             key={cloneDay.toISOString()}
             onClick={() => handleDateClick(cloneDay)}
             onMouseEnter={() => {
-              if (rangeStart && !rangeEnd) {
+              if (!disabled && rangeStart && !rangeEnd) {
                 setHoverDate(cloneDay);
               }
             }}
             className={`
-              relative h-8 flex items-center justify-center text-xs font-medium cursor-pointer transition-all select-none
+              relative h-8 flex items-center justify-center text-xs font-medium cursor-pointer transition-all select-none disabled:cursor-not-allowed disabled:opacity-30
               ${!isCurrentMonth ? 'text-slate-300' : 'text-slate-700 hover:text-slate-900'}
               ${isInRange && !isStart && !isEnd ? 'bg-brand-50 text-brand-700 font-semibold' : ''}
               ${isStart ? 'bg-brand-600 text-white rounded-l-lg font-bold shadow-sm z-10' : ''}
@@ -231,7 +247,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
             <span className={`relative z-20 ${isTodayDate && !isStart && !isEnd ? 'underline underline-offset-2 text-brand-600 font-bold' : ''}`}>
               {format(cloneDay, 'd')}
             </span>
-          </div>
+          </button>
         );
         day = addDays(day, 1);
       }
@@ -273,7 +289,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
       {/* Popover Dropdown */}
       {isOpen && (
         <div
-          className={`absolute top-full mt-2 z-[100] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden w-[310px] animate-in fade-in slide-in-from-top-2 duration-150 ${
+          className={`absolute top-full mt-2 z-[100] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden w-[310px] max-w-[calc(100vw-3rem)] animate-in fade-in slide-in-from-top-2 duration-150 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >

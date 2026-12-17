@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { format, parseISO, subDays } from 'date-fns';
+import { DateRangePicker, type DateRange } from '../../components/ui/DateRangePicker';
 import { useNavigate } from 'react-router-dom';
 import { posService } from '../../services/posService';
 import { Transaction } from '../../types';
@@ -10,6 +12,7 @@ import ConfirmModal from '../../components/ui/ConfirmModal';
 import Badge from '../../components/ui/Badge';
 import { ReceiptModal } from '../../components/pos/ReceiptModal';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import {
   History,
@@ -77,16 +80,20 @@ const memberNameOf = (transaction: Transaction): string => {
 export const TransactionHistoryPage: React.FC = () => {
   const navigate = useNavigate();
   const toast = useToast();
+  const { isCashier, hasPermission } = useAuth();
+  const canVoid = !isCashier && hasPermission('pos:void');
+  const canEdit = !isCashier && (hasPermission('pos:void') || hasPermission('pos:manage'));
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  const earliestDate = format(subDays(parseISO(today), 29), 'yyyy-MM-dd');
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [total, setTotal] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Filter (default: 30 hari terakhir supaya riwayat lama tetap terlihat).
   const [search, setSearch] = useState<string>('');
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
+  const [range, setRange] = useState<DateRange>({ startDate: today, endDate: today });
+  const { startDate, endDate } = range;
   const [status, setStatus] = useState<string>('');
 
   // Modal state
@@ -132,6 +139,7 @@ export const TransactionHistoryPage: React.FC = () => {
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / PAGE_SIZE)), [total]);
 
   const openEditModal = (transaction: Transaction) => {
+    if (!canEdit) return;
     setEditingTransaction(transaction);
     setEditForm({
       customer_name: transaction.customer_name || '',
@@ -160,7 +168,7 @@ export const TransactionHistoryPage: React.FC = () => {
   };
 
   const handleConfirmVoid = async () => {
-    if (!voidingTransaction) return;
+    if (!canVoid || !voidingTransaction) return;
     setIsSaving(true);
     try {
       await posService.voidTransaction(
@@ -214,10 +222,10 @@ export const TransactionHistoryPage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <Card className="border-slate-200/80 shadow-sm">
+      <Card className="relative z-10 overflow-visible border-slate-200/80 shadow-sm">
         <CardContent className="p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(10rem,16rem)]">
+            <div className="sm:col-span-2 lg:col-span-1">
               <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
                 Cari
               </label>
@@ -232,28 +240,16 @@ export const TransactionHistoryPage: React.FC = () => {
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
-                Dari Tanggal
-              </label>
-              <input
-                type="date"
-                value={startDate}
-                max={endDate || undefined}
-                onChange={(event) => setStartDate(event.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
-                Sampai Tanggal
-              </label>
-              <input
-                type="date"
-                value={endDate}
-                min={startDate || undefined}
-                onChange={(event) => setEndDate(event.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900"
+            <div className="text-right">
+              <span className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                Periode Transaksi
+              </span>
+              <DateRangePicker
+                value={range}
+                onChange={setRange}
+                minDate={isCashier ? earliestDate : undefined}
+                maxDate={isCashier ? today : undefined}
+                align="right"
               />
             </div>
             <div>
@@ -272,13 +268,12 @@ export const TransactionHistoryPage: React.FC = () => {
               </select>
             </div>
           </div>
-          {(search || startDate || endDate || status) && (
+          {(search || startDate !== today || endDate !== today || status) && (
             <button
               type="button"
               onClick={() => {
                 setSearch('');
-                setStartDate('');
-                setEndDate('');
+                setRange({ startDate: today, endDate: today });
                 setStatus('');
               }}
               className="mt-3 text-[11px] font-semibold text-brand-700 hover:text-brand-800"
@@ -368,37 +363,41 @@ export const TransactionHistoryPage: React.FC = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="p-1.5 text-slate-500 hover:text-brand-700 hover:bg-brand-50"
-                            onClick={() => openEditModal(transaction)}
-                            disabled={transaction.payment_status === 'VOID'}
-                            title={
-                              transaction.payment_status === 'VOID'
-                                ? 'Transaksi VOID tidak bisa diubah'
-                                : 'Edit data transaksi (pelanggan & catatan)'
-                            }
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                            onClick={() => {
-                              setVoidingTransaction(transaction);
-                              setVoidReason('');
-                            }}
-                            disabled={transaction.payment_status === 'VOID'}
-                            title={
-                              transaction.payment_status === 'VOID'
-                                ? 'Transaksi sudah dibatalkan'
-                                : 'Batalkan transaksi (void)'
-                            }
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                          </Button>
+                          {canEdit && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="p-1.5 text-slate-500 hover:text-brand-700 hover:bg-brand-50"
+                              onClick={() => openEditModal(transaction)}
+                              disabled={transaction.payment_status === 'VOID'}
+                              title={
+                                transaction.payment_status === 'VOID'
+                                  ? 'Transaksi VOID tidak bisa diubah'
+                                  : 'Edit data transaksi (pelanggan & catatan)'
+                              }
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                          {canVoid && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                              onClick={() => {
+                                setVoidingTransaction(transaction);
+                                setVoidReason('');
+                              }}
+                              disabled={transaction.payment_status === 'VOID'}
+                              title={
+                                transaction.payment_status === 'VOID'
+                                  ? 'Transaksi sudah dibatalkan'
+                                  : 'Batalkan transaksi (void)'
+                              }
+                            >
+                              <Ban className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -456,10 +455,12 @@ export const TransactionHistoryPage: React.FC = () => {
 
       {/* Edit modal */}
       <Modal
-        isOpen={Boolean(editingTransaction)}
+        isOpen={canEdit && Boolean(editingTransaction)}
         onClose={() => setEditingTransaction(null)}
         title={`Edit Transaksi ${editingTransaction?.invoice_no || ''}`}
-        description="Hanya data pelengkap yang bisa dikoreksi. Nominal, item, dan komisi tidak dapat diubah — gunakan Void lalu buat transaksi baru bila perlu."
+        description={canVoid
+          ? "Hanya data pelengkap yang bisa dikoreksi. Gunakan Void lalu buat transaksi baru untuk mengoreksi nominal, item, atau komisi."
+          : "Hanya data pelengkap yang bisa dikoreksi, seperti identitas pelanggan dan catatan."}
       >
         <div className="space-y-3">
           <Input
@@ -499,7 +500,7 @@ export const TransactionHistoryPage: React.FC = () => {
 
       {/* Void confirm */}
       <ConfirmModal
-        isOpen={Boolean(voidingTransaction)}
+        isOpen={canVoid && Boolean(voidingTransaction)}
         onClose={() => setVoidingTransaction(null)}
         onConfirm={handleConfirmVoid}
         title="Batalkan Transaksi (Void)"

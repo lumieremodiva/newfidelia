@@ -27,10 +27,10 @@ const todayKey = (): string => new Date().toISOString().slice(0, 10);
  *
  * Shows exactly what the backend aggregates from PAID transactions (SUM() in SQL, not a float
  * loop) for the selected range, grouped by payment method, so the cash drawer can be
- * reconciled. Cashiers only ever see their own drawer for today (enforced server-side).
+ * reconciled. Cashiers see their own drawer for the selected period (enforced server-side).
  */
 export const ClosingShiftPage: React.FC = () => {
-  const { hasAnyPermission, hasRole } = useAuth();
+  const { hasAnyPermission, hasRole, isCashier } = useAuth();
   const toast = useToast();
 
   const today = todayKey();
@@ -102,7 +102,7 @@ export const ClosingShiftPage: React.FC = () => {
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Closing Kasir & Rekap Shift</h1>
           <p className="text-xs text-slate-500 mt-1">
             Rekonsiliasi laci kasir dari transaksi berstatus PAID
-            {canSeeAllCashiers ? ' (semua kasir)' : ' (hanya shift Anda hari ini)'}.
+            {canSeeAllCashiers ? ' (semua kasir)' : (isCashier ? ' (shift Anda)' : ' (hanya shift Anda hari ini)')}.
           </p>
         </div>
 
