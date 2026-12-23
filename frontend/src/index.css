@@ -52,18 +52,20 @@
   }
   body.print-mode #thermal-receipt,
   body.print-mode #thermal-receipt *,
+  body.print-mode #thermal-receipt-print-copy,
+  body.print-mode #thermal-receipt-print-copy *,
   body.print-mode .print-area,
   body.print-mode .print-area * {
     visibility: visible;
   }
-  body.print-mode #thermal-receipt {
-    /* fixed positions the receipt against the printed page, not the centered Modal
-       (the old absolute position was resolved against Modal's position:relative box). */
+  body.print-mode.print-thermal #thermal-receipt {
+    display: none !important;
+  }
+  body.print-mode #thermal-receipt-print-copy {
+    /* This clone is appended directly to body, outside the centered Modal. */
     position: fixed !important;
     left: 5mm !important;
     top: 0 !important;
-    /* 80mm is the roll width, not the printer's printable width. TM-T81 leaves
-       non-printable side margins, so keep a centered 70mm safe area. */
     width: 70mm !important;
     max-width: 70mm !important;
     overflow: visible;
@@ -80,10 +82,10 @@
     border-radius: 0;
     box-shadow: none;
   }
-  body.print-mode #thermal-receipt * {
+  body.print-mode #thermal-receipt-print-copy * {
     box-sizing: border-box;
   }
-  body.print-mode #thermal-receipt .truncate {
+  body.print-mode #thermal-receipt-print-copy .truncate {
     overflow: visible;
     text-overflow: clip;
     white-space: normal;

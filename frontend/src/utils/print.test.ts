@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PRINT_MODE_CLASS, THERMAL_PRINT_CLASS, printArea } from './print';
+import {
+  PRINT_MODE_CLASS,
+  THERMAL_PRINT_CLASS,
+  THERMAL_RECEIPT_PRINT_COPY_ID,
+  printArea,
+  printThermalReceipt,
+} from './print';
 
 /** jsdom does not implement window.print, so each test installs its own stub. */
 const installPrintStub = (): ReturnType<typeof vi.fn> => {
@@ -32,6 +38,27 @@ describe('printArea', () => {
     expect(document.body.classList.contains(PRINT_MODE_CLASS)).toBe(true);
     // The class has to land before window.print(), otherwise the page prints blank.
     expect(printStub).not.toHaveBeenCalled();
+  });
+
+  it('prints a body-level receipt clone and cleans it up after printing', () => {
+    const printStub = installPrintStub();
+    const modal = document.createElement('div');
+    modal.className = 'relative';
+    modal.innerHTML = '<div id="thermal-receipt"><b>Receipt content</b></div>';
+    document.body.appendChild(modal);
+
+    printThermalReceipt();
+    const clone = document.getElementById(THERMAL_RECEIPT_PRINT_COPY_ID);
+    expect(clone?.parentElement).toBe(document.body);
+    expect(clone?.textContent).toContain('Receipt content');
+    expect(document.body.classList.contains(THERMAL_PRINT_CLASS)).toBe(true);
+
+    vi.advanceTimersByTime(50);
+    expect(printStub).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('afterprint'));
+    expect(document.getElementById(THERMAL_RECEIPT_PRINT_COPY_ID)).toBeNull();
+    expect(document.body.classList.contains(THERMAL_PRINT_CLASS)).toBe(false);
+    modal.remove();
   });
 
   it('adds and removes a print-specific mode class', () => {

@@ -8,6 +8,41 @@
 export const PRINT_MODE_CLASS = 'print-mode';
 export const PRINT_AREA_CLASS = 'print-area';
 export const THERMAL_PRINT_CLASS = 'print-thermal';
+export const THERMAL_RECEIPT_PRINT_COPY_ID = 'thermal-receipt-print-copy';
+
+/**
+ * Print a thermal receipt from a body-level clone. The live receipt is inside a centered,
+ * positioned Modal; printing it in-place makes browser/driver coordinates inherit that modal.
+ */
+export const printThermalReceipt = (): void => {
+  const receipt = document.getElementById('thermal-receipt');
+  if (!receipt) return;
+
+  document.getElementById(THERMAL_RECEIPT_PRINT_COPY_ID)?.remove();
+  const printCopy = receipt.cloneNode(true) as HTMLElement;
+  printCopy.id = THERMAL_RECEIPT_PRINT_COPY_ID;
+  document.body.appendChild(printCopy);
+  document.body.classList.add(PRINT_MODE_CLASS, THERMAL_PRINT_CLASS);
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    printCopy.remove();
+    document.body.classList.remove(PRINT_MODE_CLASS, THERMAL_PRINT_CLASS);
+    window.removeEventListener('afterprint', cleanup);
+  };
+
+  window.addEventListener('afterprint', cleanup);
+  window.setTimeout(() => {
+    try {
+      window.print();
+    } finally {
+      // afterprint is missing in some browsers; clean up after the dialog closes.
+      window.setTimeout(cleanup, 1000);
+    }
+  }, 50);
+};
 
 /**
  * Prints only the regions marked with `.print-area`.
