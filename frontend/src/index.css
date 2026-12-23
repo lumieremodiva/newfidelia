@@ -57,16 +57,24 @@
     visibility: visible;
   }
   body.print-mode #thermal-receipt {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 80mm;
-    margin: 0;
-    padding: 8px;
+    /* fixed positions the receipt against the printed page, not the centered Modal
+       (the old absolute position was resolved against Modal's position:relative box). */
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 80mm !important;
+    max-width: none !important;
+    box-sizing: border-box;
+    page: thermalReceipt;
+    margin: 0 !important;
+    padding: 2mm;
     font-size: 11px;
     line-height: 1.25;
     background: #fff;
     color: #000;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
   body.print-mode .print-area {
     position: absolute;
@@ -92,12 +100,11 @@
   }
 }
 
-/* Thermal receipt size is applied only when printing a receipt */
-@media print {
-  body.print-mode.print-thermal @page {
-    size: 80mm auto;
-    margin: 0;
-  }
+/* Named thermal page avoids the generic document's 12mm margins and prevents Chrome
+   shrinking the 80mm receipt to fit a narrower printable area. */
+@page thermalReceipt {
+  size: 80mm auto;
+  margin: 0;
 }
 
 /* Touch optimization for tablet kasir */

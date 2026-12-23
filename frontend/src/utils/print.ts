@@ -7,16 +7,19 @@
  */
 export const PRINT_MODE_CLASS = 'print-mode';
 export const PRINT_AREA_CLASS = 'print-area';
+export const THERMAL_PRINT_CLASS = 'print-thermal';
 
 /**
  * Prints only the regions marked with `.print-area`.
  * Falls back to a normal print dialog when the browser does not fire `afterprint`.
  */
-export const printArea = (): void => {
+export const printArea = (modeClass?: string): void => {
   document.body.classList.add(PRINT_MODE_CLASS);
+  if (modeClass) document.body.classList.add(modeClass);
 
   const cleanup = () => {
     document.body.classList.remove(PRINT_MODE_CLASS);
+    if (modeClass) document.body.classList.remove(modeClass);
     window.removeEventListener('afterprint', cleanup);
   };
 

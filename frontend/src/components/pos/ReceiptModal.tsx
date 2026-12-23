@@ -4,7 +4,7 @@ import { Printer, Copy, Check, FileText, CheckCircle2 } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import { useToast } from '../../hooks/useToast';
-import { printArea } from '../../utils/print';
+import { printArea, THERMAL_PRINT_CLASS } from '../../utils/print';
 
 interface ReceiptModalProps {
   isOpen: boolean;
@@ -38,7 +38,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const paymentRef = transaction?.payment_reference || '';
 
   const handlePrint = () => {
-    printArea();
+    printArea(THERMAL_PRINT_CLASS);
   };
 
   const handleCopyInvoice = () => {
