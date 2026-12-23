@@ -64,16 +64,18 @@
   body.print-mode #thermal-receipt-print-copy {
     /* This clone is appended directly to body, outside the centered Modal. */
     position: fixed !important;
-    left: 5mm !important;
+    /* Keep a conservative 58mm content column centered on the 80mm roll. This leaves
+       >10mm clearance on both sides, beyond the TM-T81's non-printable margins. */
+    left: 11mm !important;
     top: 0 !important;
-    width: 70mm !important;
-    max-width: 70mm !important;
+    width: 58mm !important;
+    max-width: 58mm !important;
     overflow: visible;
     overflow-wrap: anywhere;
     box-sizing: border-box;
     page: thermalReceipt;
     margin: 0 !important;
-    padding: 1.5mm;
+    padding: 1mm;
     font-size: 10px;
     line-height: 1.25;
     background: #fff;
@@ -89,6 +91,13 @@
     overflow: visible;
     text-overflow: clip;
     white-space: normal;
+  }
+  body.print-mode #thermal-receipt-print-copy .flex > span:last-child {
+    min-width: 0;
+    max-width: 62%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: right;
   }
   body.print-mode .print-area {
     position: absolute;
